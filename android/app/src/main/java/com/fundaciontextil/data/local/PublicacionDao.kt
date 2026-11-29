@@ -3,6 +3,7 @@ package com.fundaciontextil.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 
 @Dao
 interface PublicacionDao {
@@ -26,6 +27,15 @@ interface PublicacionDao {
 
     @Insert
     suspend fun insertarProducto(p: ProductoEntity): Long
+
+    @Query("SELECT * FROM productos WHERE id = :id LIMIT 1")
+    suspend fun productoPorId(id: Long): ProductoEntity?
+
+    @Update
+    suspend fun actualizarProducto(p: ProductoEntity)
+
+    @Query("DELETE FROM productos WHERE id = :id")
+    suspend fun eliminarProducto(id: Long)
 
     @Query("SELECT fotoArchivo FROM productos WHERE fotoArchivo IS NOT NULL")
     suspend fun fotosDeProductosEnUso(): List<String>

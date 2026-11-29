@@ -48,6 +48,7 @@ enum class TipoCampo(val icono: ImageVector) {
     CLAVE(Icons.Default.Lock),
     RUT(Icons.Default.AccountBox),
     TELEFONO(Icons.Default.Phone),
+    NUMERO(Icons.Default.Create),
 }
 
 @Composable
@@ -62,6 +63,7 @@ fun Campo(
     marcarError: Boolean = false,
     habilitado: Boolean = true,
     accionIme: ImeAction = ImeAction.Next,
+    lineas: Int= 1,
 ) {
     val esClave = tipo == TipoCampo.CLAVE
     var claveVisible by rememberSaveable { mutableStateOf(false) }
@@ -89,13 +91,15 @@ fun Campo(
         },
         supportingText = error?.let { mensaje -> { MensajeDeError(mensaje) } },
         isError = error != null || marcarError,
-        singleLine = true,
+        singleLine =lineas == 1,
+        minLines = lineas,
         visualTransformation = if (esClave && !claveVisible) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             keyboardType = when (tipo) {
                 TipoCampo.CORREO -> KeyboardType.Email
                 TipoCampo.CLAVE -> KeyboardType.Password
                 TipoCampo.TELEFONO -> KeyboardType.Phone
+                TipoCampo.NUMERO -> KeyboardType.Number
                 else -> KeyboardType.Text
             },
             capitalization = if (tipo == TipoCampo.NOMBRE) KeyboardCapitalization.Words else KeyboardCapitalization.None,
