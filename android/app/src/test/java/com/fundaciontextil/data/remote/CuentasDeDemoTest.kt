@@ -42,6 +42,6 @@ class CuentasDeDemoTest {
 
         val camila = servidor.iniciarSesion(SesionDto("camila@demo.cl", CuentasDeDemo.CLAVE_DEMO))
 
-        assertEquals("Camila Rojas", camila.nombre)
+        assertEquals("Camila Rojas", camila.usuario.nombre)
     }
 }
