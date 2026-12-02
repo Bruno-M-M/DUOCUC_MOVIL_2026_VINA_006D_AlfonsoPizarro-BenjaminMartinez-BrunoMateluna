@@ -1,7 +1,7 @@
 package com.fundaciontextil.emprendedoras.seguridad;
 
-import com.fundaciontextil.usuarios.error.ApiException;
-import com.fundaciontextil.usuarios.error.CodigoError;
+import com.fundaciontextil.emprendedoras.error.ApiException;
+import com.fundaciontextil.emprendedoras.error.CodigoError;
 import org.springframework.stereotype.Component;
 
 @Component
