@@ -33,6 +33,11 @@ data class UsuarioDto(
     val comuna: String? = null,
 )
 
+data class SesionRespuestaDto(
+    val usuario: UsuarioDto,
+    val token: String,
+)
+
 data class RegistroDto(
     val nombre: String,
     val correo: String,
@@ -65,10 +70,10 @@ interface ApiService {
     suspend fun productosDe(@Path("id") emprendedoraId: Long): List<ProductoDto>
 
     @POST("usuarios")
-    suspend fun registrar(@Body datos: RegistroDto): UsuarioDto
+    suspend fun registrar(@Body datos: RegistroDto): SesionRespuestaDto
 
     @POST("sesiones")
-    suspend fun iniciarSesion(@Body datos: SesionDto): UsuarioDto
+    suspend fun iniciarSesion(@Body datos: SesionDto): SesionRespuestaDto
 
     @GET("usuarios/{id}")
     suspend fun usuario(@Path("id") id: Long): UsuarioDto

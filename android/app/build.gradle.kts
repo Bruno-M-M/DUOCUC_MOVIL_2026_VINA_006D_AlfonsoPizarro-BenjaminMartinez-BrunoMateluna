@@ -1,3 +1,6 @@
+fun propiedad(nombre: String, porDefecto: String): String =
+    providers.gradleProperty(nombre).orNull ?: porDefecto
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -18,13 +21,16 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:8080/\"")
+        // Se pueden cambiar en gradle.properties (por ejemplo para un servidor publicado).
+        buildConfigField("String", "URL_USUARIOS", "\"${propiedad("urlUsuarios", "http://10.0.2.2:8081/")}\"")
+        buildConfigField("String", "URL_PRODUCTOS", "\"${propiedad("urlProductos", "http://10.0.2.2:8082/")}\"")
+        buildConfigField("String", "URL_EMPRENDEDORAS", "\"${propiedad("urlEmprendedoras", "http://10.0.2.2:8083/")}\"")
     }
 
     buildTypes {
         debug {
-            // Mientras no exista el servidor, la app de depuración usa ServidorFalso.
-            buildConfigField("boolean", "USAR_SERVIDOR_FALSO", "true")
+            // Por defecto usa los microservicios; con servidorFalso=true en gradle.properties funciona sin backend.
+            buildConfigField("boolean", "USAR_SERVIDOR_FALSO", propiedad("servidorFalso", "false"))
         }
         release {
             buildConfigField("boolean", "USAR_SERVIDOR_FALSO", "false")
