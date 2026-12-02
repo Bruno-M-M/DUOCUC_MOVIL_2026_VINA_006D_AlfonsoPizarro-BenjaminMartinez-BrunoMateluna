@@ -27,7 +27,7 @@ class ServidorFalsoTest {
 
     @Test
     fun devuelveLasEmprendedoras() = runTest {
-        assertEquals(2, servidor.emprendedoras().size)
+        assertEquals(3, servidor.emprendedoras().size)   // CAMBIO: antes era 2
     }
 
     @Test

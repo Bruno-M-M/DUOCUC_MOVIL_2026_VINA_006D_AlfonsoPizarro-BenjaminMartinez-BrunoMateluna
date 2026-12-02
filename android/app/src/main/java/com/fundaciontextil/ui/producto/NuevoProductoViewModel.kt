@@ -78,6 +78,10 @@ class NuevoProductoViewModel(
                     foto.descartar()
                     _estado.update { it.copy(guardando = false, mensaje = "No se pudo publicar. Intenta de nuevo") }
                 }
+
+                //  y la foto para que solo tenga que reintentar.
+                is ResultadoPublicacion.Fallo ->
+                    _estado.update { it.copy(guardando = false, mensaje = resultado.mensaje) }
                 else -> _estado.update {
                     it.copy(guardando = false, mensaje = "Tu cuenta no puede publicar este producto")
                 }

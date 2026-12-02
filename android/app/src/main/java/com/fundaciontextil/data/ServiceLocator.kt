@@ -21,6 +21,7 @@ import com.fundaciontextil.data.repository.ProductoPublicacionRepository
 import com.fundaciontextil.BuildConfig
 import com.fundaciontextil.data.remote.AlmacenCuentasPreferencias
 import com.fundaciontextil.data.remote.ApiService
+import com.fundaciontextil.data.remote.ProductoRemoteRepository   // NUEVO
 import com.fundaciontextil.data.remote.RetrofitInstance
 import com.fundaciontextil.data.remote.ServidorFalso
 import com.fundaciontextil.data.remote.UsuarioRemoteRepository
@@ -62,8 +63,11 @@ object ServiceLocator {
 
     val publicacionDao: PublicacionDao by lazy { baseDeDatos.publicacionDao() }
 
+    // CAMBIO: recibe productoRemoteRepository como quinto parámetro
     val publicacionRepository: ProductoPublicacionRepository by lazy {
-        ProductoPublicacionRepository(publicacionDao, solicitudEmprendedoraDao, almacenFotos, sesionRepository)
+        ProductoPublicacionRepository(
+            publicacionDao, solicitudEmprendedoraDao, almacenFotos, sesionRepository, productoRemoteRepository,
+        )
     }
 
     val limpiezaFotos: LimpiezaFotos by lazy { LimpiezaFotos(almacenFotos, fotoDao, publicacionDao) }
@@ -76,6 +80,9 @@ object ServiceLocator {
             RetrofitInstance.api
         }
     }
+
+    // NUEVO
+    val productoRemoteRepository: ProductoRemoteRepository by lazy { ProductoRemoteRepository(apiService) }
 
     val usuarioRemoteRepository: UsuarioRemoteRepository by lazy { UsuarioRemoteRepository(apiService) }
 

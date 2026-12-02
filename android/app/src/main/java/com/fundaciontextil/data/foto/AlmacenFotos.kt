@@ -52,6 +52,14 @@ class AlmacenFotos(private val context: Context) {
         nombre
     }
 
+
+    suspend fun copiarAFotos(pendiente: File): String = withContext(Dispatchers.IO) {
+        dirFotos.mkdirs()
+        val nombre = "foto_${UUID.randomUUID()}.jpg"
+        pendiente.copyTo(File(dirFotos, nombre), overwrite = true)
+        nombre
+    }
+
     suspend fun borrar(nombre: String?) {
         if (nombre == null) return
         withContext(Dispatchers.IO) { archivo(nombre).takeIf { it.parentFile == dirFotos }?.delete() }

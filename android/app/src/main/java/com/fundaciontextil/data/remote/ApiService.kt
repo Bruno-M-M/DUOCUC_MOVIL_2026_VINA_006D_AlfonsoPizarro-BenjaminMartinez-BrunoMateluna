@@ -1,6 +1,7 @@
 package com.fundaciontextil.data.remote
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -15,6 +16,14 @@ data class EmprendedoraDto(
 
 data class ProductoDto(
     val id: Long,
+    val emprendedoraId: Long,
+    val nombre: String,
+    val descripcion: String,
+    val precio: Int,
+    val fotoArchivo: String? = null,
+)
+
+data class ProductoPeticionDto(
     val emprendedoraId: Long,
     val nombre: String,
     val descripcion: String,
@@ -63,6 +72,18 @@ interface ApiService {
 
     @GET("emprendedoras/{id}/productos")
     suspend fun productosDe(@Path("id") emprendedoraId: Long): List<ProductoDto>
+
+    @GET("productos/{id}")
+    suspend fun producto(@Path("id") id: Long): ProductoDto
+
+    @POST("productos")
+    suspend fun crearProducto(@Body datos: ProductoPeticionDto): ProductoDto
+
+    @PUT("productos/{id}")
+    suspend fun editarProducto(@Path("id") id: Long, @Body datos: ProductoPeticionDto): ProductoDto
+
+    @DELETE("productos/{id}")
+    suspend fun eliminarProducto(@Path("id") id: Long)
 
     @POST("usuarios")
     suspend fun registrar(@Body datos: RegistroDto): UsuarioDto
