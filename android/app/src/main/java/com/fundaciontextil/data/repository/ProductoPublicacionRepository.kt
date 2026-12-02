@@ -2,7 +2,6 @@ package com.fundaciontextil.data.repository
 
 import com.fundaciontextil.data.foto.AlmacenFotos
 import com.fundaciontextil.data.local.EmprendedoraEntity
-import com.fundaciontextil.data.local.ProductoEntity
 import com.fundaciontextil.data.local.PublicacionDao
 import com.fundaciontextil.data.local.SolicitudEmprendedoraDao
 import com.fundaciontextil.data.model.Emprendedora
@@ -10,6 +9,10 @@ import com.fundaciontextil.data.model.Rol
 import com.fundaciontextil.data.model.Usuario
 import com.fundaciontextil.data.model.ValidacionesProducto
 import com.fundaciontextil.data.model.puedePublicarProductos
+import com.fundaciontextil.data.remote.MensajesProducto
+import com.fundaciontextil.data.remote.ProductoRemoteRepository
+import com.fundaciontextil.data.remote.ResultadoRemoto
+import com.fundaciontextil.data.remote.mensajeDeError
 import java.io.File
 
 data class NuevoProducto(
@@ -25,6 +28,8 @@ sealed interface ResultadoPublicacion {
     data object NoPermitido : ResultadoPublicacion
     data object Invalido : ResultadoPublicacion
     data object SinEmprendedora : ResultadoPublicacion
+    // El servidor no guardó el producto (sin conexión o error del servidor): el mensaje ya viene listo para mostrar.
+    data class Fallo(val mensaje: String) : ResultadoPublicacion
 }
 
 class ProductoPublicacionRepository(
@@ -32,9 +37,21 @@ class ProductoPublicacionRepository(
     private val solicitudes: SolicitudEmprendedoraDao,
     private val almacen: AlmacenFotos,
     private val sesion: SesionRepository,
+    private val remoto: ProductoRemoteRepository,
 ) {
     suspend fun usuarioConPermiso(): Usuario? =
         sesion.usuarioActual()?.takeIf { it.rol.puedePublicarProductos() }
+
+    // Quién puede editar y eliminar (PUT/DELETE): la administradora, o la emprendedora dueña de ese catálogo.
+    suspend fun puedeGestionar(emprendedoraId: Long): Boolean {
+        val usuario = sesion.usuarioActual() ?: return false
+        return when (usuario.rol) {
+            Rol.ADMINISTRADORA -> true
+            Rol.EMPRENDEDORA ->
+                (dao.emprendedoraDeUsuario(usuario.id) ?: dao.emprendedoraLibrePorNombre(usuario.nombre))?.id == emprendedoraId
+            else -> false
+        }
+    }
 
     suspend fun emprendedoras(): List<Emprendedora> =
         dao.todasLasEmprendedoras().map { Emprendedora(it.id, it.nombre, it.emprendimiento, it.comuna) }
@@ -54,21 +71,29 @@ class ProductoPublicacionRepository(
                 ?: return ResultadoPublicacion.SinEmprendedora
         }
 
-        val nombreFoto = pendiente?.let { almacen.confirmar(it) }
-        try {
-            dao.insertarProducto(
-                ProductoEntity(
-                    emprendedoraId = emprendedoraId,
-                    nombre = datos.nombre.trim(),
-                    descripcion = datos.descripcion.trim(),
-                    precio = datos.precio.trim().toInt(),
-                    fotoArchivo = nombreFoto,
-                ),
+        val nombreFoto = pendiente?.let { almacen.copiarAFotos(it) }
+        val resultado = try {
+            remoto.crear(
+                emprendedoraId = emprendedoraId,
+                nombre = datos.nombre.trim(),
+                descripcion = datos.descripcion.trim(),
+                precio = datos.precio.trim().toInt(),
+                fotoArchivo = nombreFoto,
             )
         } catch (e: Exception) {
             almacen.borrar(nombreFoto)
             throw e
         }
+        if (resultado !is ResultadoRemoto.Exito) {
+            almacen.borrar(nombreFoto)
+            val mensaje = when {
+                resultado is ResultadoRemoto.ErrorServidor && resultado.codigoHttp == 404 ->
+                    MensajesProducto.EMPRENDEDORA_NO_REGISTRADA
+                else -> resultado.mensajeDeError() ?: MensajesProducto.SERVIDOR
+            }
+            return ResultadoPublicacion.Fallo(mensaje)
+        }
+        pendiente?.let { almacen.borrarTemporal(it) }
         return ResultadoPublicacion.Publicado
     }
 
