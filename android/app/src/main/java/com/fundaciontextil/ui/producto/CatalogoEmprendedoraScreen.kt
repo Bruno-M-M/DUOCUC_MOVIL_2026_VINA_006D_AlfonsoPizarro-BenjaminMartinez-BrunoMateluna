@@ -18,23 +18,25 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,9 +45,7 @@ import com.fundaciontextil.data.ServiceLocator
 import com.fundaciontextil.data.model.Emprendedora
 import com.fundaciontextil.data.model.Producto
 import com.fundaciontextil.data.remote.ResultadoRemoto
-import com.fundaciontextil.data.repository.ResultadoPublicacion
 import com.fundaciontextil.ui.foto.FotoProducto
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -61,44 +61,19 @@ fun CatalogoEmprendedoraScreen(
     ),
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
-    val publicacion = ServiceLocator.publicacionRepository
+    val puedeGestionar by viewModel.puedeGestionar.collectAsStateWithLifecycle()
+    val edicion by viewModel.edicion.collectAsStateWithLifecycle()
+    val mensaje by viewModel.mensaje.collectAsStateWithLifecycle()
+    // Solo se guarda el id (cabe en el estado guardado); el producto se busca en la lista actual.
+    var editandoId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var eliminandoId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val productos = (estado as? CatalogoUiState.ConProductos)?.productos.orEmpty()
     val emprendedoras by ServiceLocator.catalogoRepository.emprendedoras
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val resultadoDolar by dolarViewModel.dolar.collectAsStateWithLifecycle()
     val dolar = (resultadoDolar as? ResultadoRemoto.Exito)?.datos
     val emprendedora = emprendedoras.firstOrNull { it.id == emprendedoraId }
     val mensajeDolar = mensajeDolar(resultadoDolar)
-
-    // Solo la dueña del catálogo o una administradora ve los botones.
-    val puedeGestionar by produceState(false, emprendedoraId) {
-        value = publicacion.puedeGestionar(emprendedoraId)
-    }
-    val alcance = rememberCoroutineScope()
-    var porEliminar by remember { mutableStateOf<Producto?>(null) }
-    var mensaje by remember { mutableStateOf<String?>(null) }
-
-    porEliminar?.let { producto ->
-        AlertDialog(
-            onDismissRequest = { porEliminar = null },
-            title = { Text("¿Eliminar producto?") },
-            text = { Text("«${producto.nombre}» se eliminará del catálogo. Esta acción no se puede deshacer.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    porEliminar = null
-                    alcance.launch {
-                        val resultado = try {
-                            publicacion.eliminar(producto.id)
-                        } catch (e: Exception) {
-                            null
-                        }
-                        mensaje = if (resultado == ResultadoPublicacion.Publicado) null
-                        else "No se pudo eliminar el producto"
-                    }
-                }) { Text("Eliminar") }
-            },
-            dismissButton = { TextButton(onClick = { porEliminar = null }) { Text("Cancelar") } },
-        )
-    }
 
     when (val e = estado) {
         is CatalogoUiState.ConProductos -> LazyVerticalGrid(
@@ -111,9 +86,12 @@ fun CatalogoEmprendedoraScreen(
         ) {
             // Encabezado y botón dentro de la grilla: en horizontal se desplazan con los productos.
             item(span = { GridItemSpan(maxLineSpan) }) { Encabezado(emprendedora, mensajeDolar) }
-            mensaje?.let { m ->
+            mensaje?.let { texto ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(m, color = MaterialTheme.colorScheme.error)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(texto, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = viewModel::mensajeMostrado) { Text("Entendido") }
+                    }
                 }
             }
             itemsIndexed(e.productos, key = { _, p -> p.id }) { indice, producto ->
@@ -122,8 +100,8 @@ fun CatalogoEmprendedoraScreen(
                         producto = producto,
                         dolar = dolar,
                         puedeGestionar = puedeGestionar,
-                        alEditar = { alEditar(producto.id) },
-                        alEliminar = { porEliminar = producto },
+                        alEditar = { editandoId = producto.id },
+                        alEliminar = { eliminandoId = producto.id },
                     )
                 }
             }
@@ -150,6 +128,76 @@ fun CatalogoEmprendedoraScreen(
             OutlinedButton(onClick = alVolver) { Text("Volver") }
         }
     }
+
+    productos.firstOrNull { it.id == editandoId }?.let { producto ->
+        DialogoEditar(
+            producto = producto,
+            estado = edicion,
+            alGuardar = { nombre, descripcion, precio -> viewModel.editar(producto, nombre, descripcion, precio) },
+            alCerrar = {
+                editandoId = null
+                viewModel.edicionCerrada()
+            },
+        )
+    }
+    // Si la edición terminó bien, el cuadro se cierra solo.
+    LaunchedEffect(edicion.terminada) {
+        if (edicion.terminada) {
+            editandoId = null
+            viewModel.edicionCerrada()
+        }
+    }
+
+    productos.firstOrNull { it.id == eliminandoId }?.let { producto ->
+        AlertDialog(
+            onDismissRequest = { eliminandoId = null },
+            title = { Text("Eliminar producto") },
+            text = { Text("¿Eliminar «${producto.nombre}»? No se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.eliminar(producto)
+                    eliminandoId = null
+                }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { eliminandoId = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+private fun DialogoEditar(
+    producto: Producto,
+    estado: EdicionUiState,
+    alGuardar: (String, String, String) -> Unit,
+    alCerrar: () -> Unit,
+) {
+    var nombre by rememberSaveable(producto.id) { mutableStateOf(producto.nombre) }
+    var descripcion by rememberSaveable(producto.id) { mutableStateOf(producto.descripcion) }
+    var precio by rememberSaveable(producto.id) { mutableStateOf(producto.precio.toString()) }
+    AlertDialog(
+        onDismissRequest = { if (!estado.guardando) alCerrar() },
+        title = { Text("Editar producto") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true)
+                OutlinedTextField(descripcion, { descripcion = it }, label = { Text("Descripción") }, minLines = 2)
+                OutlinedTextField(
+                    precio,
+                    { precio = it.filter(Char::isDigit) },
+                    label = { Text("Precio (CLP)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !estado.guardando, onClick = { alGuardar(nombre, descripcion, precio) }) {
+                Text(if (estado.guardando) "Guardando..." else "Guardar")
+            }
+        },
+        dismissButton = { TextButton(enabled = !estado.guardando, onClick = alCerrar) { Text("Cancelar") } },
+    )
 }
 
 @Composable
@@ -202,8 +250,8 @@ private fun TarjetaProducto(
                 Text(formatoPrecio(producto.precio), style = MaterialTheme.typography.titleSmall)
                 dolar?.let { Text(precioEnDolares(producto.precio, it), style = MaterialTheme.typography.bodySmall) }
                 if (puedeGestionar) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = alEditar) { Text("Editar") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = alEditar) { Text("Editar") }
                         TextButton(onClick = alEliminar) { Text("Eliminar") }
                     }
                 }

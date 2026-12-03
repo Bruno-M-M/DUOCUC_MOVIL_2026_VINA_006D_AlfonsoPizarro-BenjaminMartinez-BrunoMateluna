@@ -12,28 +12,32 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
 
-// Responde las rutas de docs/API.md sin red, hasta que exista el servidor real.
 class ServidorFalso(
     private val demora: Long = 300L,
     private val almacen: AlmacenCuentas = AlmacenCuentasEnMemoria(),
     private val dispatcherCalculo: CoroutineDispatcher = Dispatchers.Default,
 ) : ApiService {
 
-    // Una petición a la vez, para que dos registros simultáneos no repitan el id.
     private val turno = Mutex()
 
+    // CAMBIO: mismas emprendedoras e ids que el catálogo local (DatosDeCatalogo).
     private val datosEmprendedoras = listOf(
-        EmprendedoraDto(1, "María Soto", "Tejidos Soto", "Viña del Mar"),
-        EmprendedoraDto(2, "Javiera Muñoz", "Lana Muñoz", "Quilpué"),
+        EmprendedoraDto(1, "Marcela Soto", "Telar Verde", "Maipú"),
+        EmprendedoraDto(2, "Ana Rojas", "Retazos Ana", "Ñuñoa"),
+        EmprendedoraDto(3, "Sandra Muñoz", "Costura Circular", "La Florida"),
     )
 
-    private val datosProductos = listOf(
-        ProductoDto(1, 1, "Chal de lana merino", "Tejido a mano, 100% lana merino.", 18990, "chal-41.jpg"),
-        ProductoDto(2, 1, "Bufanda de alpaca", "Tejido a telar.", 12500),
-        ProductoDto(3, 2, "Gorro de lana reciclada", "Hecho con lana reciclada.", 6990),
+    // Mutable: POST, PUT y DELETE la cambian. Solo se toca dentro de `atender` (una petición a la vez).
+    // CAMBIO: los mismos 6 productos del catálogo local.
+    private val datosProductos = mutableListOf(
+        ProductoDto(1, 1, "Chal teñido natural", "Lana reciclada teñida con tintes vegetales", 22000, "chal-41.jpg"),
+        ProductoDto(2, 1, "Bufanda tejida a telar", "Hilo de algodón reciclado", 12000),
+        ProductoDto(3, 2, "Bolso patchwork", "Hecho con retazos de telas", 15000),
+        ProductoDto(4, 2, "Cojín reciclado", "Tela de jeans reutilizada", 8000),
+        ProductoDto(5, 3, "Delantal de lona", "Lona reutilizada, con bolsillos", 11000),
+        ProductoDto(6, 3, "Estuche de tela", "Cierre reciclado", 5000),
     )
 
-    // Crea las cuentas demo por adelantado: calcular sus hash es lento y no debe pasar en el primer registro.
     suspend fun preparar() {
         turno.withLock { withContext(dispatcherCalculo) { cuentas() } }
     }
@@ -43,9 +47,50 @@ class ServidorFalso(
         return datosEmprendedoras
     }
 
-    override suspend fun productosDe(emprendedoraId: Long): List<ProductoDto> {
-        delay(demora)
-        return datosProductos.filter { it.emprendedoraId == emprendedoraId }
+    override suspend fun productosDe(emprendedoraId: Long): List<ProductoDto> = atender {
+        datosProductos.filter { it.emprendedoraId == emprendedoraId }
+    }
+
+    override suspend fun producto(id: Long): ProductoDto = atender {
+        datosProductos.find { it.id == id } ?: fallar(404, "NO_ENCONTRADO")
+    }
+
+    // No hay token en esta versión del contrato: no puede comprobar que la emprendedora sea la dueña (403).
+    override suspend fun crearProducto(datos: ProductoPeticionDto): ProductoDto = atender {
+        validar(datos)
+        if (datosEmprendedoras.none { it.id == datos.emprendedoraId }) fallar(404, "NO_ENCONTRADO")
+        val nuevo = ProductoDto(
+            id = (datosProductos.maxOfOrNull { it.id } ?: 0L) + 1,
+            emprendedoraId = datos.emprendedoraId,
+            nombre = datos.nombre.trim(),
+            descripcion = datos.descripcion.trim(),
+            precio = datos.precio,
+            fotoArchivo = datos.fotoArchivo,
+        )
+        datosProductos += nuevo
+        nuevo
+    }
+
+    override suspend fun editarProducto(id: Long, datos: ProductoPeticionDto): ProductoDto = atender {
+        val posicion = datosProductos.indexOfFirst { it.id == id }
+        if (posicion < 0) fallar(404, "NO_ENCONTRADO")
+        validar(datos)
+        // El id sale de la ruta y la dueña no cambia, aunque el cuerpo traiga otra emprendedoraId.
+        val editado = datosProductos[posicion].copy(
+            nombre = datos.nombre.trim(),
+            descripcion = datos.descripcion.trim(),
+            precio = datos.precio,
+            fotoArchivo = datos.fotoArchivo,
+        )
+        datosProductos[posicion] = editado
+        editado
+    }
+
+    override suspend fun eliminarProducto(id: Long) {
+        atender {
+            if (!datosProductos.removeAll { it.id == id }) fallar(404, "NO_ENCONTRADO")
+            Unit
+        }
     }
 
     override suspend fun registrar(datos: RegistroDto): SesionRespuestaDto = atender {
@@ -93,7 +138,6 @@ class ServidorFalso(
         nuevo
     }
 
-    // No envía ningún correo. Responde igual aunque la cuenta no exista, para no revelar quién está registrado.
     override suspend fun recuperarClave(datos: RecuperarClaveDto) {
         delay(demora)
     }
@@ -107,6 +151,13 @@ class ServidorFalso(
         almacen.leer().ifEmpty { CuentasDeDemo.crear().also(almacen::guardar) }
 
     private fun normalizar(correo: String) = correo.trim().lowercase()
+
+    // Campo vacío o precio negativo: 400 DATOS_INVALIDOS, como en docs/API.md.
+    private fun validar(datos: ProductoPeticionDto) {
+        if (datos.nombre.isBlank() || datos.descripcion.isBlank() || datos.precio < 0) {
+            fallar(400, "DATOS_INVALIDOS")
+        }
+    }
 
     private fun tokenDe(usuario: UsuarioDto) = "token-falso-${usuario.id}"
 
