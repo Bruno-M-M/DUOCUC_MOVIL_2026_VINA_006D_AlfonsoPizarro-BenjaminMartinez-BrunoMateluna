@@ -19,12 +19,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-}
-
 android {
     namespace = "com.fundaciontextil"
     compileSdk {

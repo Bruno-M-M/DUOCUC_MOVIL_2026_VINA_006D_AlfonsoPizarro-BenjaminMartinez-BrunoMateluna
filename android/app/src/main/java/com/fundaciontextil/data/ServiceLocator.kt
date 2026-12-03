@@ -81,7 +81,8 @@ object ServiceLocator {
         } else {
             RetrofitInstance.crear(almacenSesion)
         }
-    
+    }
+
     val productoRemoteRepository: ProductoRemoteRepository by lazy { ProductoRemoteRepository(apiService) }
 
     val usuarioRemoteRepository: UsuarioRemoteRepository by lazy { UsuarioRemoteRepository(apiService, almacenSesion) }
