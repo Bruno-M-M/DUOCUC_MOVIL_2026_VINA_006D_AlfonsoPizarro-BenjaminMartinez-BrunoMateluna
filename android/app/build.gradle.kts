@@ -1,5 +1,23 @@
+import java.util.Properties // NUEVO
+
+// NUEVO: lee keystore.properties (solo existe en tu computador, está en .gitignore)
+val propsLlave = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+
+// NUEVO: usa keystore.properties o, si no existe, variables de entorno (por ejemplo en CI)
+fun dato(clave: String, variable: String): String? =
+    propsLlave.getProperty(clave) ?: System.getenv(variable)
+
 fun propiedad(nombre: String, porDefecto: String): String =
     providers.gradleProperty(nombre).orNull ?: porDefecto
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -27,6 +45,16 @@ android {
         buildConfigField("String", "URL_EMPRENDEDORAS", "\"${propiedad("urlEmprendedoras", "http://10.0.2.2:8083/")}\"")
     }
 
+    // NUEVO
+    signingConfigs {
+        create("release") {
+            dato("storeFile", "KEYSTORE_FILE")?.let { storeFile = file(it) }
+            storePassword = dato("storePassword", "KEYSTORE_PASSWORD")
+            keyAlias = dato("keyAlias", "KEY_ALIAS")
+            keyPassword = dato("keyPassword", "KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug {
             // Por defecto usa los microservicios; con servidorFalso=true en gradle.properties funciona sin backend.
@@ -34,6 +62,7 @@ android {
         }
         release {
             buildConfigField("boolean", "USAR_SERVIDOR_FALSO", "false")
+            signingConfig = signingConfigs.getByName("release") // NUEVO
             optimization {
                 enable = false
             }
