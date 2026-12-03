@@ -12,7 +12,7 @@ Esta app permite que las emprendedoras gestionen su perfil y su catálogo con fo
 
 ## Estado actual
 
-La sesión (registro, inicio de sesión y perfil) pasa por la API con Retrofit. Mientras no exista el servidor real, la versión de depuración usa `ServidorFalso`, que responde las rutas de `docs/API.md` dentro del teléfono. El catálogo y las fotos siguen en Room. Lo que ya está hecho:
+La sesión (registro, inicio de sesión y perfil) pasa por Retrofit al microservicio de usuarios (`backend/usuarios`, puerto 8081), que entrega un token JWT; la app lo guarda y lo envía en `Authorization: Bearer`. El catálogo y las fotos siguen en Room. Lo que ya está hecho:
 
 - **Acceso:** pantalla de inicio (*splash*) que recuerda la sesión, inicio de sesión, registro de cliente, registro de emprendedora (con su emprendimiento, región, comuna y hasta dos categorías) y recuperar contraseña. Todos los formularios validan en vivo: correo, RUT con dígito verificador, contraseña segura y aceptación de términos.
 - **Perfil:** cada persona edita su nombre, celular, región y comuna, y agrega una **foto de perfil** con la cámara o desde la galería.
@@ -23,10 +23,12 @@ La planificación del equipo (historias, responsables y avance) se lleva en [**T
 
 ## Limitaciones de esta entrega
 
-- **Recuperar contraseña** pide el envío a la API y avisa si no hay conexión. Muestra el mismo mensaje exista o no la cuenta, para no revelar qué correos están registrados. `ServidorFalso` no envía ningún correo.
+- **Recuperar contraseña** pide el envío a la API y avisa si no hay conexión. Muestra el mismo mensaje exista o no la cuenta, para no revelar qué correos están registrados. El servidor todavía no envía el correo.
 - **Explorar, Mensajes y Novedades**, y los detalles de emprendedora, producto y conversación, son por ahora pantallas de navegación sin contenido real: se completan en la siguiente etapa.
 - **Sin conexión** se puede entrar y leer el perfil con la última copia guardada en Room. Registrarse y editar el perfil requieren conexión.
-- La versión *release* usa `BASE_URL`, que todavía no apunta a un servidor publicado.
+- Los microservicios corren en el computador: la app los busca en `10.0.2.2` (el computador visto desde el emulador), en los puertos 8081 (usuarios), 8082 (productos) y 8083 (emprendedoras). Para otra dirección se definen `urlUsuarios`, `urlProductos` y `urlEmprendedoras` en `gradle.properties`.
+- En Android 17 la app pide al abrirse el permiso de **dispositivos cercanos** (red local): sin él no puede llegar a `10.0.2.2`.
+- Para trabajar sin levantar los microservicios se agrega `servidorFalso=true` en `gradle.properties` (del usuario, no del repositorio): la versión de depuración usa `ServidorFalso`, que responde las rutas de `docs/API.md` dentro del teléfono.
 
 ## Tecnologías
 

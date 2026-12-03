@@ -4,9 +4,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
@@ -19,13 +21,17 @@ public class ManejadorErrores {
         return responder(e.codigo());
     }
 
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({
+        MethodArgumentNotValidException.class,
+        HttpMessageNotReadableException.class,
+        MethodArgumentTypeMismatchException.class
+    })
     public ResponseEntity<RespuestaError> alRecibirDatosInvalidos(Exception e) {
         return responder(CodigoError.DATOS_INVALIDOS);
     }
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<RespuestaError> alNoEncontrarLaRuta(NoResourceFoundException e) {
+    @ExceptionHandler({NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class})
+    public ResponseEntity<RespuestaError> alNoEncontrarLaRuta(Exception e) {
         return responder(CodigoError.NO_ENCONTRADO);
     }
 

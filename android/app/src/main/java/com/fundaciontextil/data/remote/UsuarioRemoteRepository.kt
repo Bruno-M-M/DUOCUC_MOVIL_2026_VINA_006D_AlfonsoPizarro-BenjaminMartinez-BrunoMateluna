@@ -10,6 +10,7 @@ import retrofit2.HttpException
 
 class UsuarioRemoteRepository(
     private val api: ApiService,
+    private val tokens: AlmacenToken = AlmacenTokenEnMemoria(),
 ) {
 
     suspend fun registrar(
@@ -19,11 +20,11 @@ class UsuarioRemoteRepository(
         clave: String,
         rol: Rol,
     ): ResultadoRemoto<Usuario> = llamar {
-        api.registrar(RegistroDto(nombre, correo, rut, clave, rol.name)).aDominio()
+        api.registrar(RegistroDto(nombre, correo, rut, clave, rol.name)).abrirSesion()
     }
 
     suspend fun iniciarSesion(correo: String, clave: String): ResultadoRemoto<Usuario> = llamar {
-        api.iniciarSesion(SesionDto(correo, clave)).aDominio()
+        api.iniciarSesion(SesionDto(correo, clave)).abrirSesion()
     }
 
     suspend fun buscarPorId(id: Long): ResultadoRemoto<Usuario> = llamar {
@@ -62,6 +63,12 @@ class UsuarioRemoteRepository(
     private fun codigoDeError(e: HttpException): String? {
         val cuerpo = e.response()?.errorBody()?.string() ?: return null
         return runCatching { Gson().fromJson(cuerpo, ErrorApiDto::class.java).codigo }.getOrNull()
+    }
+
+    private fun SesionRespuestaDto.abrirSesion(): Usuario {
+        val usuario = usuario.aDominio()
+        tokens.guardarToken(token)
+        return usuario
     }
 
     private fun UsuarioDto.aDominio() = Usuario(
