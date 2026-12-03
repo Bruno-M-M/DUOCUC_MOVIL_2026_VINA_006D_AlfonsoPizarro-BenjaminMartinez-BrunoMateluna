@@ -4,7 +4,7 @@ Este documento es el contrato entre la app Android y el servidor. Lo escribe Bru
 
 ## Convenciones
 
-- **Base URL:** se configura en `BuildConfig.BASE_URL` (en el emulador apunta al servidor local; el servidor falso de la 5.2 responde las mismas rutas).
+- **Base URL:** cada microservicio tiene la suya (`BuildConfig.URL_USUARIOS`, `URL_PRODUCTOS` y `URL_EMPRENDEDORAS`; en el emulador `http://10.0.2.2:8081/`, `8082` y `8083`). `EnrutadorServicios` envía cada ruta según su primera parte: `productos/…` a productos, `emprendedoras/…` a emprendedoras y el resto a usuarios. El servidor falso de la 5.2 responde las mismas rutas.
 - **Formato:** JSON, codificación UTF-8, fechas en ISO 8601 (`2026-11-21T10:30:00-03:00`).
 - **Identificadores:** números enteros (`Long`), generados por el servidor.
 - **Precios:** enteros en pesos chilenos, sin decimales (`"precio": 4500`).
