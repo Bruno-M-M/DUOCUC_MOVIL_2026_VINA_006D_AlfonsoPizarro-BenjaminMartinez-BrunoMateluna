@@ -56,6 +56,7 @@ private val sinBarra = setOf(Rutas.ACCESO, Rutas.LOGIN, Rutas.REGISTRO, Rutas.RE
 private fun pestanaActiva(ruta: String?): String? = when {
     ruta == null -> null
     ruta.startsWith("emprendedora") || ruta.startsWith("producto") -> Rutas.EXPLORAR
+    ruta.startsWith("editar_producto") -> Rutas.EXPLORAR   // EDICIÓN
     ruta.startsWith("chat") -> Rutas.MENSAJES
     ruta.startsWith("nuevo_producto") -> Rutas.PERFIL   // NUEVO
     else -> ruta
@@ -187,6 +188,7 @@ fun AppNav() {
                 // NUEVO: catálogo real con fotos; lo ve cualquiera, también el invitado
                 CatalogoEmprendedoraScreen(
                     emprendedoraId = id,
+                    alEditar = { productoId -> navController.navigate(Rutas.editarProducto(productoId)) },   // EDICIÓN
                     alVolver = { navController.popBackStack() },
                 )
             }
@@ -254,6 +256,18 @@ fun AppNav() {
                 NuevoProductoScreen(
                     alPublicado = { navController.popBackStack() },
                     alVolver = { navController.popBackStack() },
+                )
+            }
+            // EDICIÓN: mismo formulario, con el producto cargado
+            composable(
+                Rutas.EDITAR_PRODUCTO,
+                arguments = listOf(navArgument("productoId") { type = NavType.LongType }),
+            ) { entrada ->
+                val id = entrada.arguments?.getLong("productoId") ?: 0L
+                NuevoProductoScreen(
+                    alPublicado = { navController.popBackStack() },
+                    alVolver = { navController.popBackStack() },
+                    productoId = id,
                 )
             }
         }

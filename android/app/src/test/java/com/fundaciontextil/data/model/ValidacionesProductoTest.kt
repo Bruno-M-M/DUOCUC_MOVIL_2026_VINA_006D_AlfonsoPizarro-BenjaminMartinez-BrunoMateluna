@@ -7,6 +7,12 @@ import org.junit.Test
 class ValidacionesProductoTest {
 
     @Test
+    fun `el tipo de producto es obligatorio`() {
+        assertEquals("Elige un tipo de producto", ValidacionesProducto.tipo(null))
+        assertNull(ValidacionesProducto.tipo(TipoProducto.ROPA))
+    }
+
+    @Test
     fun `el nombre debe tener entre 3 y 60 caracteres`() {
         assertEquals("Escribe al menos 3 caracteres", ValidacionesProducto.nombre(" ab "))
         assertEquals("Máximo 60 caracteres", ValidacionesProducto.nombre("a".repeat(61)))

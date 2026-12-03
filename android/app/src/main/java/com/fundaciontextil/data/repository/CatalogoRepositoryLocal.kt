@@ -5,6 +5,7 @@ import com.fundaciontextil.data.local.EmprendedoraEntity
 import com.fundaciontextil.data.local.ProductoEntity
 import com.fundaciontextil.data.model.Emprendedora
 import com.fundaciontextil.data.model.Producto
+import com.fundaciontextil.data.model.TipoProducto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -32,6 +33,7 @@ class CatalogoRepositoryLocal(private val dao: CatalogoDao) : CatalogoRepository
         nombre = nombre,
         descripcion = descripcion,
         precio = precio,
+        tipo = runCatching { TipoProducto.valueOf(tipo) }.getOrDefault(TipoProducto.OTRO),
         fotoArchivo = fotoArchivo,
     )
 }

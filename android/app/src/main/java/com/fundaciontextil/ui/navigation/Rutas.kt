@@ -22,9 +22,11 @@ object Rutas {
     const val EMPRENDEDORA = "emprendedora/{emprendedoraId}"
     const val PRODUCTO = "producto/{productoId}"
     const val CHAT = "chat/{chatId}"
+    const val EDITAR_PRODUCTO = "editar_producto/{productoId}"
 
     // Para navegar a un detalle se arma la ruta con el id real
     fun emprendedora(id: Long) = "emprendedora/$id"
     fun producto(id: Int) = "producto/$id"
     fun chat(id: Int) = "chat/$id"
+    fun editarProducto(id: Long) = "editar_producto/$id"
 }
