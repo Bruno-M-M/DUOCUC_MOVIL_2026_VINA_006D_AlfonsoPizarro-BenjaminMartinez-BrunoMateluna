@@ -3,6 +3,8 @@ package com.fundaciontextil.data
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fundaciontextil.data.remote.ServidorFalso
 import com.fundaciontextil.data.repository.UsuarioRepositorioConRespaldo
+import com.fundaciontextil.BuildConfig
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +19,7 @@ class ServiceLocatorTest {
     }
 
     @Test
-    fun en_depuracion_se_usa_el_servidor_falso() {
-        assertTrue(ServiceLocator.apiService is ServidorFalso)
+    fun el_servidor_falso_solo_se_usa_si_se_pide() {
+        assertEquals(BuildConfig.USAR_SERVIDOR_FALSO, ServiceLocator.apiService is ServidorFalso)
     }
 }

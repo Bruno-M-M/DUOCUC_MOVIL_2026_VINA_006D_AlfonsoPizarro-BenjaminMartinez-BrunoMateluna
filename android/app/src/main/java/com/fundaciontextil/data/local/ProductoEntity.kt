@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.fundaciontextil.data.model.TipoProducto
 
 @Entity(
     tableName = "productos",
@@ -21,5 +22,6 @@ data class ProductoEntity(
     val nombre: String,
     val descripcion: String,
     val precio: Int,
-    val fotoArchivo: String?= null,
+    val fotoArchivo: String? = null,
+    val tipo: String = TipoProducto.OTRO.name,
 )

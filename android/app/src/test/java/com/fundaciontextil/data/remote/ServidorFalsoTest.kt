@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
 
@@ -44,17 +45,17 @@ class ServidorFalsoTest {
 
     @Test
     fun `una cuenta registrada sigue existiendo al reabrir la app`() = runTest {
-        val ana = servidor.registrar(datos())
+        val ana = servidor.registrar(datos()).usuario
 
         val reabierto = nuevoServidor()
         assertEquals(ana, reabierto.usuario(ana.id))
-        assertEquals(ana, reabierto.iniciarSesion(SesionDto(" ANA@ejemplo.cl ", "telar2030")))
+        assertEquals(ana, reabierto.iniciarSesion(SesionDto(" ANA@ejemplo.cl ", "telar2030")).usuario)
     }
 
     @Test
     fun `no se repite el id ni el correo ni el rut`() = runTest {
-        val ana = servidor.registrar(datos())
-        val marta = servidor.registrar(datos(correo = "marta@ejemplo.cl", rut = "11.222.333-9"))
+        val ana = servidor.registrar(datos()).usuario
+        val marta = servidor.registrar(datos(correo = "marta@ejemplo.cl", rut = "11.222.333-9")).usuario
 
         assertEquals(ana.id + 1, marta.id)
         assertEquals(409, codigoHttp { servidor.registrar(datos(correo = "Ana@Ejemplo.cl", rut = "9.876.543-3")) })
@@ -71,11 +72,17 @@ class ServidorFalsoTest {
 
     @Test
     fun `una emprendedora queda pendiente y un cliente validado`() = runTest {
-        assertEquals("VALIDADA", servidor.registrar(datos()).estado)
+        assertEquals("VALIDADA", servidor.registrar(datos()).usuario.estado)
         assertEquals(
             "PENDIENTE",
-            servidor.registrar(datos("marta@ejemplo.cl", "11.222.333-9", "EMPRENDEDORA")).estado,
+            servidor.registrar(datos("marta@ejemplo.cl", "11.222.333-9", "EMPRENDEDORA")).usuario.estado,
         )
+    }
+
+    @Test
+    fun `el registro y el inicio de sesion entregan un token`() = runTest {
+        assertTrue(servidor.registrar(datos()).token.isNotBlank())
+        assertTrue(servidor.iniciarSesion(SesionDto("ana@ejemplo.cl", "telar2030")).token.isNotBlank())
     }
 
     @Test

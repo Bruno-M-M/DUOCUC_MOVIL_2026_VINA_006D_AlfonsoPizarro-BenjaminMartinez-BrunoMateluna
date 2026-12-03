@@ -93,7 +93,7 @@ class ServidorFalso(
         }
     }
 
-    override suspend fun registrar(datos: RegistroDto): UsuarioDto = atender {
+    override suspend fun registrar(datos: RegistroDto): SesionRespuestaDto = atender {
         val cuentas = cuentas()
         val correo = normalizar(datos.correo)
         if (cuentas.any { it.usuario.correo == correo }) fallar(409, "CORREO_YA_REGISTRADO")
@@ -108,17 +108,17 @@ class ServidorFalso(
             estado = if (datos.rol == "EMPRENDEDORA") "PENDIENTE" else "VALIDADA",
         )
         almacen.guardar(cuentas + CuentaServidor(usuario, rutHash, Hasheador.hashClave(datos.clave, sal), sal))
-        usuario
+        SesionRespuestaDto(usuario, tokenDe(usuario))
     }
 
-    override suspend fun iniciarSesion(datos: SesionDto): UsuarioDto = atender {
+    override suspend fun iniciarSesion(datos: SesionDto): SesionRespuestaDto = atender {
         val correo = normalizar(datos.correo)
         val cuenta = cuentas().find { it.usuario.correo == correo }
         if (cuenta == null || !Hasheador.claveCoincide(datos.clave, cuenta.sal, cuenta.claveHash)) {
             fallar(401, "CREDENCIALES_INCORRECTAS")
         }
-        if (cuenta.usuario.estado == "DADA_DE_BAJA") fallar(403, "CUENTA_DADA_DE_BAJA")
-        cuenta.usuario
+        if (cuenta.usuario.estado in ESTADOS_BLOQUEADOS) fallar(403, "CUENTA_DADA_DE_BAJA")
+        SesionRespuestaDto(cuenta.usuario, tokenDe(cuenta.usuario))
     }
 
     override suspend fun usuario(id: Long): UsuarioDto = atender {
@@ -159,8 +159,15 @@ class ServidorFalso(
         }
     }
 
+    private fun tokenDe(usuario: UsuarioDto) = "token-falso-${usuario.id}"
+
+    // Lanza el mismo error que Retrofit, con el cuerpo { "codigo": ... } de docs/API.md.
     private fun fallar(codigoHttp: Int, codigo: String): Nothing {
         val cuerpo = """{"codigo":"$codigo"}""".toResponseBody("application/json".toMediaType())
         throw HttpException(Response.error<Any>(codigoHttp, cuerpo))
+    }
+
+    private companion object {
+        val ESTADOS_BLOQUEADOS = setOf("SUSPENDIDA", "DADA_DE_BAJA")
     }
 }

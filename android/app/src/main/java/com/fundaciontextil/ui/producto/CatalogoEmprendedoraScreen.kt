@@ -52,6 +52,7 @@ import java.util.Locale
 @Composable
 fun CatalogoEmprendedoraScreen(
     emprendedoraId: Long,
+    alEditar: (Long) -> Unit,
     alVolver: () -> Unit,
     dolarViewModel: DolarViewModel = viewModel(),
     viewModel: CatalogoEmprendedoraViewModel = viewModel(
@@ -239,6 +240,7 @@ private fun TarjetaProducto(
             )
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(producto.nombre, style = MaterialTheme.typography.titleMedium)
+                Text(producto.tipo.etiqueta, style = MaterialTheme.typography.labelMedium)
                 Text(
                     producto.descripcion,
                     style = MaterialTheme.typography.bodyMedium,
