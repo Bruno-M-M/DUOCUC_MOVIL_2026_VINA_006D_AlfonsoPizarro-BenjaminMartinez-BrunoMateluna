@@ -46,8 +46,10 @@ object ServiceLocator {
 
     val catalogoRepository: CatalogoRepository by lazy { CatalogoRepositoryLocal(catalogoDao) }
 
+    private val almacenSesion: AlmacenSesionPreferencias by lazy { AlmacenSesionPreferencias(contexto) }
+
     val sesionRepository: SesionRepository by lazy {
-        SesionRepository(usuarioRepository, AlmacenSesionPreferencias(contexto))
+        SesionRepository(usuarioRepository, almacenSesion)
     }
 
     val registroEmprendedoraRepository: RegistroEmprendedoraRepository by lazy {
@@ -73,11 +75,11 @@ object ServiceLocator {
         if (BuildConfig.USAR_SERVIDOR_FALSO) {
             ServidorFalso(almacen = AlmacenCuentasPreferencias(contexto))
         } else {
-            RetrofitInstance.api
+            RetrofitInstance.crear(almacenSesion)
         }
     }
 
-    val usuarioRemoteRepository: UsuarioRemoteRepository by lazy { UsuarioRemoteRepository(apiService) }
+    val usuarioRemoteRepository: UsuarioRemoteRepository by lazy { UsuarioRemoteRepository(apiService, almacenSesion) }
 
     val usuarioRepository: UsuarioRepository by lazy {
         UsuarioRepositorioConRespaldo(usuarioRemoteRepository, UsuarioRepositoryLocal(usuarioDao))

@@ -4,8 +4,10 @@ import com.fundaciontextil.data.model.ResultadoInicioSesion
 import com.fundaciontextil.data.model.ResultadoPerfil
 import com.fundaciontextil.data.model.ResultadoRegistro
 import com.fundaciontextil.data.model.Rol
+import com.fundaciontextil.data.remote.AlmacenTokenEnMemoria
 import com.fundaciontextil.data.remote.ApiService
 import com.fundaciontextil.data.remote.SesionDto
+import com.fundaciontextil.data.remote.SesionRespuestaDto
 import com.fundaciontextil.data.remote.UsuarioDto
 import com.fundaciontextil.data.remote.UsuarioRemoteRepository
 import io.mockk.coEvery
@@ -26,13 +28,16 @@ class UsuarioRepositorioConRespaldoTest {
 
     private val api: ApiService = mockk()
     private val dao = DaoFalso()
+    private val tokens = AlmacenTokenEnMemoria()
     private val repo = UsuarioRepositorioConRespaldo(
-        remoto = UsuarioRemoteRepository(api),
+        remoto = UsuarioRemoteRepository(api, tokens),
         local = UsuarioRepositoryLocal(dao, Dispatchers.Unconfined),
     )
 
     private val camila = UsuarioDto(7, "Camila Rojas", "camila@ejemplo.cl", "CLIENTE", "VALIDADA")
     private val sinRed = IOException("sin red")
+
+    private fun sesion(usuario: UsuarioDto = camila) = SesionRespuestaDto(usuario, "token-${usuario.id}")
 
     private fun errorHttp(codigoHttp: Int, codigo: String) = HttpException(
         Response.error<Any>(
@@ -42,7 +47,7 @@ class UsuarioRepositorioConRespaldoTest {
     )
 
     private suspend fun entrar(cuenta: UsuarioDto = camila): ResultadoInicioSesion {
-        coEvery { api.iniciarSesion(any()) } returns cuenta
+        coEvery { api.iniciarSesion(any()) } returns sesion(cuenta)
         return repo.iniciarSesion(cuenta.correo, "clave-123")
     }
 
@@ -51,10 +56,11 @@ class UsuarioRepositorioConRespaldoTest {
 
     @Test
     fun `al entrar con el servidor se guarda la copia local con su id`() = runTest {
-        coEvery { api.iniciarSesion(SesionDto("camila@ejemplo.cl", "clave-123")) } returns camila
+        coEvery { api.iniciarSesion(SesionDto("camila@ejemplo.cl", "clave-123")) } returns sesion()
 
         assertTrue(repo.iniciarSesion("camila@ejemplo.cl", "clave-123") is ResultadoInicioSesion.Exito)
         assertEquals(7L, dao.filas.single().id)
+        assertEquals("token-7", tokens.token())
     }
 
     @Test
@@ -83,17 +89,19 @@ class UsuarioRepositorioConRespaldoTest {
 
     @Test
     fun `una respuesta con un rol desconocido no cierra la app`() = runTest {
-        coEvery { api.iniciarSesion(any()) } returns camila.copy(rol = "OTRO")
+        coEvery { api.iniciarSesion(any()) } returns sesion(camila.copy(rol = "OTRO"))
 
         assertTrue(repo.iniciarSesion("a@b.cl", "x") is ResultadoInicioSesion.NoDisponible)
+        assertNull(tokens.token())
     }
 
     @Test
     fun `al registrarse se guarda la copia local`() = runTest {
-        coEvery { api.registrar(any()) } returns camila
+        coEvery { api.registrar(any()) } returns sesion()
 
         assertTrue(registrar() is ResultadoRegistro.Exito)
         assertEquals(7L, dao.filas.single().id)
+        assertEquals("token-7", tokens.token())
     }
 
     @Test

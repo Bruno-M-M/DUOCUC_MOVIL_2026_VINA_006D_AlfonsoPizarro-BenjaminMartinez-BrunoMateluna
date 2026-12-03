@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.fundaciontextil.data.ServiceLocator
 import com.fundaciontextil.data.foto.AlmacenFotos
 import com.fundaciontextil.data.model.Rol
-import com.fundaciontextil.data.model.ValidacionesProducto
+import com.fundaciontextil.data.model.TipoProducto
 import com.fundaciontextil.data.repository.NuevoProducto
 import com.fundaciontextil.data.repository.ProductoPublicacionRepository
 import com.fundaciontextil.data.repository.ResultadoPublicacion
@@ -29,7 +29,9 @@ class NuevoProductoViewModel(
     private val _estado = MutableStateFlow(NuevoProductoUiState())
     val estado: StateFlow<NuevoProductoUiState> = _estado.asStateFlow()
 
-    fun cargar() {
+    // productoId == null: producto nuevo. Con id: edita ese producto.
+    fun cargar(productoId: Long? = null) {
+        if (!_estado.value.cargando) return   // evita recargar (y perder lo escrito) al rotar la pantalla
         viewModelScope.launch {
             val usuario = repositorio.usuarioConPermiso()
             if (usuario == null) {
@@ -37,38 +39,78 @@ class NuevoProductoViewModel(
                 return@launch
             }
             val esAdmin = usuario.rol == Rol.ADMINISTRADORA
-            val lista = if (esAdmin) repositorio.emprendedoras() else emptyList()
+            val lista = if (esAdmin && productoId == null) repositorio.emprendedoras() else emptyList()
+
+            if (productoId == null) {
+                _estado.update {
+                    it.copy(cargando = false, puedePublicar = true, esAdmin = esAdmin, emprendedoras = lista)
+                }
+                return@launch
+            }
+
+            // El repositorio devuelve null si no existe o si el usuario no puede gestionarlo.
+            val producto = repositorio.producto(productoId)
+            if (producto == null) {
+                _estado.update { it.copy(cargando = false, puedePublicar = false) }
+                return@launch
+            }
             _estado.update {
-                it.copy(cargando = false, puedePublicar = true, esAdmin = esAdmin, emprendedoras = lista)
+                it.copy(
+                    cargando = false,
+                    puedePublicar = true,
+                    esAdmin = esAdmin,
+                    productoId = productoId,
+                    emprendedoraId = producto.emprendedoraId,
+                    tipo = runCatching { TipoProducto.valueOf(producto.tipo) }.getOrDefault(TipoProducto.OTRO),
+                    nombre = producto.nombre,
+                    descripcion = producto.descripcion,
+                    precio = producto.precio.toString(),
+                )
             }
         }
     }
 
-    fun alCambiarNombre(v: String) = _estado.update { it.copy(nombre = v) }
-    fun alCambiarDescripcion(v: String) = _estado.update { it.copy(descripcion = v) }
-    fun alCambiarPrecio(v: String) = _estado.update { it.copy(precio = v.filter(Char::isDigit)) }
-    fun alElegirEmprendedora(id: Long) = _estado.update { it.copy(emprendedoraId = id) }
+    fun alCambiarNombre(v: String) =
+        _estado.update { it.copy(nombre = v, tocados = it.tocados + CampoProducto.NOMBRE) }
+
+    fun alCambiarDescripcion(v: String) =
+        _estado.update { it.copy(descripcion = v, tocados = it.tocados + CampoProducto.DESCRIPCION) }
+
+    fun alCambiarPrecio(v: String) =
+        _estado.update { it.copy(precio = v.filter(Char::isDigit), tocados = it.tocados + CampoProducto.PRECIO) }
+
+    fun alElegirTipo(t: TipoProducto) =
+        _estado.update { it.copy(tipo = t, tocados = it.tocados + CampoProducto.TIPO) }
+
+    fun alElegirEmprendedora(id: Long) =
+        _estado.update { it.copy(emprendedoraId = id, tocados = it.tocados + CampoProducto.EMPRENDEDORA) }
+
     fun mensajeMostrado() = _estado.update { it.copy(mensaje = null) }
 
     fun publicar() {
+        if (_estado.value.guardando || !_estado.value.puedePublicar) return
+        _estado.update { it.copy(tocados = CampoProducto.entries.toSet()) }
         val actual = _estado.value
-        if (actual.guardando || !actual.puedePublicar) return
-        _estado.update { it.copy(intentoEnvio = true) }
-
-        val hayErrores = ValidacionesProducto.nombre(actual.nombre) != null ||
-                ValidacionesProducto.descripcion(actual.descripcion) != null ||
-                ValidacionesProducto.precio(actual.precio) != null ||
-                (actual.esAdmin && actual.emprendedoraId == null)
-        if (hayErrores) return
+        if (!actual.formularioValido) return
 
         viewModelScope.launch {
             _estado.update { it.copy(guardando = true) }
-            val datos = NuevoProducto(actual.nombre, actual.descripcion, actual.precio, actual.emprendedoraId)
+            val datos = NuevoProducto(
+                nombre = actual.nombre,
+                descripcion = actual.descripcion,
+                precio = actual.precio,
+                tipo = actual.tipo,
+                emprendedoraId = actual.emprendedoraId,
+            )
+            val pendiente = foto.estado.value.pendiente
             val resultado = try {
-                repositorio.publicar(datos, foto.estado.value.pendiente)
+                val id = actual.productoId
+                if (id == null) repositorio.publicar(datos, pendiente)
+                else repositorio.actualizar(id, datos, pendiente)
             } catch (e: Exception) {
                 null
             }
+            val accion = if (actual.esEdicion) "guardar" else "publicar"
             when (resultado) {
                 ResultadoPublicacion.Publicado -> {
                     foto.tomarPendiente()
@@ -76,10 +118,10 @@ class NuevoProductoViewModel(
                 }
                 null -> {
                     foto.descartar()
-                    _estado.update { it.copy(guardando = false, mensaje = "No se pudo publicar. Intenta de nuevo") }
+                    _estado.update { it.copy(guardando = false, mensaje = "No se pudo $accion. Intenta de nuevo") }
                 }
                 else -> _estado.update {
-                    it.copy(guardando = false, mensaje = "Tu cuenta no puede publicar este producto")
+                    it.copy(guardando = false, mensaje = "Tu cuenta no puede $accion este producto")
                 }
             }
         }
