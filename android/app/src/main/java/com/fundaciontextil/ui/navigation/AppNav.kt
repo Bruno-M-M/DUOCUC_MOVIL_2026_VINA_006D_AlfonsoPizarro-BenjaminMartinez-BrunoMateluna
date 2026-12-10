@@ -122,16 +122,12 @@ fun AppNav() {
 
             ) {
             composable(Rutas.ACCESO) {
-                PantallaDemo(
-                    "Bienvenida/o",
-                    listOf(
-                        Accion("Iniciar sesión") { navController.navigate(Rutas.LOGIN) },
-                        Accion("Crear cuenta") { navController.navigate(Rutas.REGISTRO) },
-                        Accion("Soy emprendedora: quiero registrarme") {
-                            navController.navigate(Rutas.REGISTRO_EMPRENDEDORA)
-                        },
-                        Accion("Continuar como invitado") { irAExplorar() },
-                    ),
+                LoginScreen(
+                    alIniciarSesion = { terminarAcceso() },
+                    alIrARegistro = { navController.navigate(Rutas.REGISTRO) },
+                    alOlvidarClave = { navController.navigate(Rutas.RECUPERAR_CLAVE) },
+                    alRegistrarEmprendedora = { navController.navigate(Rutas.REGISTRO_EMPRENDEDORA) },
+                    alContinuarComoInvitado = { irAExplorar() },
                 )
             }
             composable(Rutas.SPLASH) {

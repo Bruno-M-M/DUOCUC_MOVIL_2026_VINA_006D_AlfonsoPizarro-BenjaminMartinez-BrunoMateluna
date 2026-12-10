@@ -14,7 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fundaciontextil.ui.components.Campo
 import com.fundaciontextil.ui.components.TipoCampo
+import com.fundaciontextil.ui.splash.Logo
 import com.fundaciontextil.ui.theme.FundacionTextilTheme
 
 @Composable
@@ -39,6 +42,8 @@ fun LoginScreen(
     alIrARegistro: () -> Unit,
     alOlvidarClave: () -> Unit,
     modifier: Modifier = Modifier,
+    alRegistrarEmprendedora: (() -> Unit)? = null,
+    alContinuarComoInvitado: (() -> Unit)? = null,
     viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -50,6 +55,8 @@ fun LoginScreen(
         alIrARegistro = alIrARegistro,
         alOlvidarClave = alOlvidarClave,
         modifier = modifier,
+        alRegistrarEmprendedora = alRegistrarEmprendedora,
+        alContinuarComoInvitado = alContinuarComoInvitado,
     )
 }
 
@@ -62,6 +69,8 @@ internal fun LoginContenido(
     alIrARegistro: () -> Unit,
     alOlvidarClave: () -> Unit,
     modifier: Modifier = Modifier,
+    alRegistrarEmprendedora: (() -> Unit)? = null,
+    alContinuarComoInvitado: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -69,8 +78,15 @@ internal fun LoginContenido(
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
+        Logo(color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(32.dp))
+        Text(
+            "Iniciar sesión",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(24.dp))
 
         Campo(
@@ -122,11 +138,33 @@ internal fun LoginContenido(
             }
         }
 
-        TextButton(onClick = alOlvidarClave, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        TextButton(onClick = alOlvidarClave) {
             Text("¿Olvidaste tu contraseña?")
         }
-        TextButton(onClick = alIrARegistro, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("¿No tienes cuenta? Crear cuenta")
+
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "¿Primera vez aquí?",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = alIrARegistro, modifier = Modifier.fillMaxWidth()) {
+            Text("Crear cuenta")
+        }
+        alRegistrarEmprendedora?.let { accion ->
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = accion, modifier = Modifier.fillMaxWidth()) {
+                Text("Soy emprendedora: registrar mi emprendimiento")
+            }
+        }
+        alContinuarComoInvitado?.let { accion ->
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = accion) {
+                Text("Continuar como invitado")
+            }
         }
     }
 }
@@ -174,6 +212,19 @@ private fun LoginCargandoPreview() {
         LoginContenido(
             LoginUiState(correo = "camila@demo.cl", clave = "x", cargando = true),
             {}, {}, {}, {}, {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LoginDeEntradaPreview() {
+    FundacionTextilTheme {
+        LoginContenido(
+            uiState = LoginUiState(),
+            alCambiarCorreo = {}, alCambiarClave = {}, alIngresar = {},
+            alIrARegistro = {}, alOlvidarClave = {},
+            alRegistrarEmprendedora = {}, alContinuarComoInvitado = {},
         )
     }
 }
