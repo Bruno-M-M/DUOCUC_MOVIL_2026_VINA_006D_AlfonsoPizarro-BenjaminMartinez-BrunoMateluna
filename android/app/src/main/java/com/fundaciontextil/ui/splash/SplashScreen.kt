@@ -60,7 +60,7 @@ fun SplashScreen(
 }
 
 @Composable
-private fun Logo(modifier: Modifier = Modifier) {
+internal fun Logo(modifier: Modifier = Modifier, color: Color = Color.White) {
     Column(
         modifier = modifier.semantics(mergeDescendants = true) {
             contentDescription = "Fundación Textil Circular"
@@ -68,15 +68,15 @@ private fun Logo(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        LineaDelLogo("TEXTIL", tamano = 32.sp, espaciado = 6.sp, peso = FontWeight.Bold)
-        LineaDelLogo("CIRCULAR", tamano = 32.sp, espaciado = 6.sp, peso = FontWeight.Bold)
-        LineaDelLogo("FUNDACIÓN", tamano = 20.sp, espaciado = 8.sp, peso = FontWeight.Medium)
+        LineaDelLogo("TEXTIL", color, tamano = 32.sp, espaciado = 6.sp, peso = FontWeight.Bold)
+        LineaDelLogo("CIRCULAR", color, tamano = 32.sp, espaciado = 6.sp, peso = FontWeight.Bold)
+        LineaDelLogo("FUNDACIÓN", color, tamano = 20.sp, espaciado = 8.sp, peso = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun LineaDelLogo(texto: String, tamano: TextUnit, espaciado: TextUnit, peso: FontWeight) {
-    Text(texto, color = Color.White, fontSize = tamano, letterSpacing = espaciado, fontWeight = peso)
+private fun LineaDelLogo(texto: String, color: Color, tamano: TextUnit, espaciado: TextUnit, peso: FontWeight) {
+    Text(texto, color = color, fontSize = tamano, letterSpacing = espaciado, fontWeight = peso)
 }
 
 private const val DURACION_MS = 1000
