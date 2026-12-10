@@ -14,7 +14,8 @@ import androidx.room.RoomDatabase
         FotoPerfilEntity::class,
     ],
     // 7: las cuentas locales pasan a ser copias del servidor, con el id del servidor.
-    version = 7,
+    // 8: los productos guardan su tipo (columna tipo).
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
