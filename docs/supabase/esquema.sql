@@ -32,3 +32,21 @@ create table productos (
   foto_archivo      text,
   creado_en         timestamptz not null default now()
 );
+create table conversaciones (
+  id               bigint generated always as identity primary key,
+  cliente_id       bigint not null references usuarios(id) on delete cascade,
+  emprendedora_id  bigint not null references emprendedoras(id) on delete cascade,
+  creado_en        timestamptz not null default now(),
+  unique (cliente_id, emprendedora_id)
+);
+
+create table mensajes (
+  id               bigint generated always as identity primary key,
+  conversacion_id  bigint not null references conversaciones(id) on delete cascade,
+  autor_id         bigint not null references usuarios(id) on delete cascade,
+  texto            text not null check (length(trim(texto)) between 1 and 1000),
+  leido            boolean not null default false,
+  creado_en        timestamptz not null default now()
+);
+
+create index mensajes_conversacion_idx on mensajes (conversacion_id, id);
