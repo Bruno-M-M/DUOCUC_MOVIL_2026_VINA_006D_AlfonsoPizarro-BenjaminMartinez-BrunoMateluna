@@ -72,6 +72,17 @@ data class PerfilDto(
     val comuna: String?,
 )
 
+data class FichaEmprendedoraDto(
+    val emprendimiento: String,
+    val region: String,
+    val comuna: String,
+    val categorias: List<String>,
+)
+
+data class FichaCreadaDto(
+    val id: Long,
+)
+
 data class ConversacionDto(
     val id: Long,
     val emprendedoraId: Long,
@@ -101,6 +112,9 @@ data class MensajePeticionDto(
 interface ApiService {
     @GET("emprendedoras")
     suspend fun emprendedoras(): List<EmprendedoraDto>
+
+    @POST("emprendedoras")
+    suspend fun enviarFicha(@Body datos: FichaEmprendedoraDto): FichaCreadaDto
 
     @GET("emprendedoras/{id}/productos")
     suspend fun productosDe(@Path("id") emprendedoraId: Long): List<ProductoDto>
