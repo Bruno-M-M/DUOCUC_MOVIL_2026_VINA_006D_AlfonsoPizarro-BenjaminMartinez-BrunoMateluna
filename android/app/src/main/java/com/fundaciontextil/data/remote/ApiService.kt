@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 data class EmprendedoraDto(
     val id: Long,
@@ -71,6 +72,32 @@ data class PerfilDto(
     val comuna: String?,
 )
 
+data class ConversacionDto(
+    val id: Long,
+    val emprendedoraId: Long,
+    val contraparte: String,
+    val soyEmprendedora: Boolean,
+    val ultimoMensaje: String?,
+    val actualizadaEn: String,
+    val noLeidos: Long,
+)
+
+data class MensajeDto(
+    val id: Long,
+    val texto: String,
+    val propio: Boolean,
+    val leido: Boolean,
+    val creadoEn: String,
+)
+
+data class AbrirConversacionDto(
+    val emprendedoraId: Long,
+)
+
+data class MensajePeticionDto(
+    val texto: String,
+)
+
 interface ApiService {
     @GET("emprendedoras")
     suspend fun emprendedoras(): List<EmprendedoraDto>
@@ -104,4 +131,19 @@ interface ApiService {
 
     @POST("usuarios/recuperar-clave")
     suspend fun recuperarClave(@Body datos: RecuperarClaveDto)
+
+    @POST("conversaciones")
+    suspend fun abrirConversacion(@Body datos: AbrirConversacionDto): ConversacionDto
+
+    @GET("conversaciones")
+    suspend fun conversaciones(): List<ConversacionDto>
+
+    @GET("conversaciones/{id}/mensajes")
+    suspend fun mensajes(@Path("id") conversacionId: Long, @Query("despuesDe") despuesDe: Long): List<MensajeDto>
+
+    @POST("conversaciones/{id}/mensajes")
+    suspend fun enviarMensaje(@Path("id") conversacionId: Long, @Body datos: MensajePeticionDto): MensajeDto
+
+    @POST("conversaciones/{id}/leida")
+    suspend fun marcarLeida(@Path("id") conversacionId: Long)
 }
