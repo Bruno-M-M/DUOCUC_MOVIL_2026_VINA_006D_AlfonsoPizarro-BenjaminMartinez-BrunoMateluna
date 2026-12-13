@@ -16,24 +16,26 @@ Esta app permite que las emprendedoras gestionen su perfil y su catálogo con fo
 |---|---|
 | **Alfonso Pizarro** | Microservicio de emprendedoras (`backend/emprendedoras`), Explorar con filtros y detalle de la emprendedora |
 | **Benjamín Martínez** | Microservicio de productos (`backend/productos`), publicar, editar y eliminar productos, catálogo en grilla y firma del APK |
-| **Bruno Mateluna** | Microservicio de usuarios (`backend/usuarios`), base de datos en Supabase, contrato de la API, sesión con JWT y conexión de la app con los microservicios |
+| **Bruno Mateluna** | Microservicio de usuarios (`backend/usuarios`), base de datos en Supabase, contrato de la API, sesión con JWT, conexión de la app con los microservicios y chat entre clientes y emprendedoras |
 
 La planificación (historias, responsables y avance) está en [**Trello**](https://trello.com/b/kFvJRnCK/federaciontextil).
 
 ## 3. Funcionalidades
 
-- **Acceso:** pantalla de inicio que recuerda la sesión, inicio de sesión, registro de cliente, registro de emprendedora (con su emprendimiento, región, comuna y hasta dos categorías) y recuperar contraseña. Todos los formularios validan en vivo: correo, RUT con dígito verificador, contraseña segura y aceptación de términos.
+- **Acceso:** pantalla de inicio que recuerda la sesión, inicio de sesión, registro de cliente, registro de emprendedora (con su emprendimiento, región, comuna y hasta dos categorías, que se envía al microservicio de emprendedoras para su validación) y recuperar contraseña. Todos los formularios validan en vivo: correo, RUT con dígito verificador, contraseña segura y aceptación de términos.
 - **Sesión con el servidor:** el registro y el inicio de sesión pasan por el microservicio de usuarios, que entrega un token JWT. La app lo guarda y lo envía en `Authorization: Bearer` en cada petición; al cerrar sesión se borra.
 - **Perfil:** cada persona edita su nombre, celular, región y comuna en el servidor, y agrega una **foto de perfil** con la cámara o desde la galería.
 - **Productos:** la emprendedora publica, edita y elimina productos con tipo, nombre, descripción, precio y foto. El catálogo se ve en grilla, con estados de carga, vacío y error.
 - **Explorar:** lista de emprendedoras con filtros, y su catálogo al tocar una.
+- **Mensajes:** chat dentro de la app entre clientes y emprendedoras, sin mostrar teléfono ni correo. Bandeja con el último mensaje y contador de no leídos, conversación que se actualiza sola cada 5 segundos mientras está abierta, envío inmediato con reintento si falla la conexión, y botón **Enviar mensaje** en la ficha de cada emprendedora.
 - **Precios en dólares (API externa):** el catálogo muestra cada precio también en USD, con el valor del dólar del día de mindicador.cl.
 - **Sin conexión:** se puede entrar y leer el perfil con la última copia guardada en Room.
-- **Navegación:** barra inferior con Explorar, Mensajes, Novedades y Perfil, y modo invitado.
+- **Navegación:** barra inferior con Explorar, Mensajes, Novedades y Perfil, y modo invitado. El invitado puede explorar; al entrar a Mensajes o Perfil, o al cerrar sesión, aparece el inicio de sesión.
 
 ### Limitaciones de esta entrega
 
-- **Mensajes y Novedades** son pantallas de navegación sin contenido real todavía.
+- **Mensajes** necesita los microservicios: no guarda mensajes sin conexión (si no hay internet, el mensaje queda "No enviado" y se reintenta tocándolo) y no envía notificaciones push. Con `servidorFalso=true` el chat responde que no está disponible.
+- **Novedades** es una pantalla de navegación sin contenido real todavía.
 - **Recuperar contraseña** envía la solicitud al servidor y muestra el mismo mensaje exista o no la cuenta, para no revelar qué correos están registrados. El servidor todavía no envía el correo.
 - Los microservicios corren en el computador; no están publicados en internet.
 
@@ -59,6 +61,11 @@ Todos responden JSON y los errores llevan el formato `{ "codigo": "...", "mensaj
 | `GET` | `/usuarios/{id}` 🔒 | Perfil de la persona del token |
 | `PUT` | `/usuarios/{id}` 🔒 | Editar el perfil propio |
 | `POST` | `/usuarios/recuperar-clave` | Solicitar recuperar la contraseña |
+| `POST` | `/conversaciones` 🔒 | Abrir (o recuperar) la conversación con una emprendedora |
+| `GET` | `/conversaciones` 🔒 | Bandeja con el último mensaje y los no leídos |
+| `GET` | `/conversaciones/{id}/mensajes` 🔒 | Mensajes de la conversación (`?despuesDe=` para pedir solo los nuevos) |
+| `POST` | `/conversaciones/{id}/mensajes` 🔒 | Enviar un mensaje (solo los 2 participantes) |
+| `POST` | `/conversaciones/{id}/leida` 🔒 | Marcar como leídos los mensajes de la otra persona |
 
 **Productos** (`backend/productos`, puerto **8082**)
 
@@ -77,7 +84,7 @@ Todos responden JSON y los errores llevan el formato `{ "codigo": "...", "mensaj
 | `GET` | `/emprendedoras` | Emprendedoras validadas, con filtros opcionales `region`, `comuna` y `servicio` |
 | `GET` | `/emprendedoras/{id}` | Ficha de una emprendedora |
 | `GET` | `/emprendedoras/{id}/productos` | Catálogo de una emprendedora |
-| `POST` | `/emprendedoras` 🔒 | Crear la ficha propia |
+| `POST` | `/emprendedoras` 🔒 | Crear la ficha propia (la app la envía al registrarse como emprendedora; aparece en Explorar cuando la fundación valida la cuenta) |
 
 En la app, `EnrutadorServicios` envía cada ruta a su servicio según su primera parte: `productos/…` al 8082, `emprendedoras/…` al 8083 y el resto al 8081.
 
@@ -219,6 +226,7 @@ Dentro de `android/app/src/main/java/com/fundaciontextil/`:
 | `data/foto/` | Guardado y reducción de las fotos tomadas con la cámara o elegidas en la galería |
 | `ui/auth/` | Inicio de sesión, registros, recuperar contraseña y sus validaciones |
 | `ui/explorar/` | Explorar emprendedoras |
+| `ui/chat/` | Bandeja de mensajes y conversación |
 | `ui/perfil/` | Perfil editable y foto de perfil |
 | `ui/producto/` | Publicar y editar productos, y catálogo de la emprendedora |
 | `ui/foto/` | Controles compartidos para tomar o elegir una foto |
