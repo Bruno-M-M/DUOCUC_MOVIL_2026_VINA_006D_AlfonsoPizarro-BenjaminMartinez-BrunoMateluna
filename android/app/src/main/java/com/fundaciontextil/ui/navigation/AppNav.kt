@@ -17,6 +17,9 @@ import com.fundaciontextil.ui.perfil.PerfilScreen
 import com.fundaciontextil.ui.producto.CatalogoEmprendedoraScreen
 import com.fundaciontextil.ui.producto.NuevoProductoScreen
 import com.fundaciontextil.ui.explorar.ExplorarScreen
+import com.fundaciontextil.ui.chat.BandejaScreen
+import com.fundaciontextil.ui.chat.ConversacionScreen
+import com.fundaciontextil.ui.chat.DestinoChat
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
@@ -51,7 +54,10 @@ private val pestanas = listOf(
     Pestana(Rutas.PERFIL, "Perfil", Icons.Default.Person),
 )
 
-private val sinBarra = setOf(Rutas.ACCESO, Rutas.LOGIN, Rutas.REGISTRO, Rutas.REGISTRO_EMPRENDEDORA, Rutas.RECUPERAR_CLAVE)
+private val sinBarra = setOf(
+    Rutas.ACCESO, Rutas.LOGIN, Rutas.REGISTRO, Rutas.REGISTRO_EMPRENDEDORA, Rutas.RECUPERAR_CLAVE,
+    Rutas.CHAT, Rutas.CHAT_EMPRENDEDORA,
+)
 
 private fun pestanaActiva(ruta: String?): String? = when {
     ruta == null -> null
@@ -186,6 +192,10 @@ fun AppNav() {
                     emprendedoraId = id,
                     alEditar = { productoId -> navController.navigate(Rutas.editarProducto(productoId)) },   // EDICIÓN
                     alVolver = { navController.popBackStack() },
+                    alEnviarMensaje = {
+                        if (haySesion) navController.navigate(Rutas.chatConEmprendedora(id))
+                        else navController.navigate(Rutas.LOGIN)
+                    },
                 )
             }
             composable(
@@ -207,10 +217,9 @@ fun AppNav() {
 
             composable(Rutas.MENSAJES) {
                 if (haySesion) {
-                    PantallaDemo(
-                        "Mensajes",
-                        listOf(Accion("Abrir chat 1") { navController.navigate(Rutas.chat(1)) }),
-                    )
+                    BandejaScreen(alAbrir = { conversacion ->
+                        navController.navigate(Rutas.chat(conversacion.id, conversacion.contraparte))
+                    })
                 } else {
                     PedirSesion(
                         "Inicia sesión para ver tus mensajes",
@@ -221,10 +230,31 @@ fun AppNav() {
             }
             composable(
                 Rutas.CHAT,
-                arguments = listOf(navArgument("chatId") { type = NavType.IntType }),
+                arguments = listOf(
+                    navArgument("chatId") { type = NavType.LongType },
+                    navArgument("titulo") { type = NavType.StringType; defaultValue = "" },
+                ),
             ) { entrada ->
-                val id = entrada.arguments?.getInt("chatId") ?: 0
-                PantallaDemo("Conversación $id", listOf(Accion("Volver") { navController.popBackStack() }))
+                val id = entrada.arguments?.getLong("chatId") ?: 0L
+                val titulo = entrada.arguments?.getString("titulo").orEmpty()
+                ConversacionScreen(
+                    destino = DestinoChat.PorId(id, titulo),
+                    alVolver = { navController.popBackStack() },
+                )
+            }
+            composable(
+                Rutas.CHAT_EMPRENDEDORA,
+                arguments = listOf(
+                    navArgument("emprendedoraId") { type = NavType.LongType },
+                    navArgument("mensaje") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { entrada ->
+                val emprendedoraId = entrada.arguments?.getLong("emprendedoraId") ?: 0L
+                ConversacionScreen(
+                    destino = DestinoChat.ConEmprendedora(emprendedoraId),
+                    alVolver = { navController.popBackStack() },
+                    mensajeInicial = entrada.arguments?.getString("mensaje").orEmpty(),
+                )
             }
 
             composable(Rutas.NOVEDADES) { PantallaDemo("Novedades (lo ven todos, también el invitado)") }

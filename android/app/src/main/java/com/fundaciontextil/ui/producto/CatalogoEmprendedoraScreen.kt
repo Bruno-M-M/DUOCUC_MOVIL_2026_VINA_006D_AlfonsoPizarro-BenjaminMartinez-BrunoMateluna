@@ -25,6 +25,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +59,7 @@ fun CatalogoEmprendedoraScreen(
     emprendedoraId: Long,
     alEditar: (Long) -> Unit,
     alVolver: () -> Unit,
+    alEnviarMensaje: (() -> Unit)? = null,
     dolarViewModel: DolarViewModel = viewModel(),
     viewModel: CatalogoEmprendedoraViewModel = viewModel(
         key = "catalogo-$emprendedoraId",
@@ -85,7 +91,7 @@ fun CatalogoEmprendedoraScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Encabezado y botón dentro de la grilla: en horizontal se desplazan con los productos.
-            item(span = { GridItemSpan(maxLineSpan) }) { Encabezado(emprendedora, mensajeDolar) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Encabezado(emprendedora, mensajeDolar, alEnviarMensaje.takeUnless { puedeGestionar }) }
             mensaje?.let { texto ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -114,7 +120,7 @@ fun CatalogoEmprendedoraScreen(
             modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Encabezado(emprendedora, mensajeDolar)
+            Encabezado(emprendedora, mensajeDolar, alEnviarMensaje.takeUnless { puedeGestionar })
             when (e) {
                 CatalogoUiState.Cargando -> CircularProgressIndicator()
                 CatalogoUiState.Vacio -> Text("Esta emprendedora aún no tiene productos.")
@@ -201,7 +207,7 @@ private fun DialogoEditar(
 }
 
 @Composable
-private fun Encabezado(emprendedora: Emprendedora?, mensajeDolar: String) {
+private fun Encabezado(emprendedora: Emprendedora?, mensajeDolar: String, alEnviarMensaje: (() -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             emprendedora?.emprendimiento ?: "Catálogo",
@@ -209,6 +215,13 @@ private fun Encabezado(emprendedora: Emprendedora?, mensajeDolar: String) {
         )
         emprendedora?.let { Text("${it.nombre} · ${it.comuna}", style = MaterialTheme.typography.bodyMedium) }
         Text(mensajeDolar, style = MaterialTheme.typography.bodySmall)
+        alEnviarMensaje?.let { accion ->
+            OutlinedButton(onClick = accion) {
+                Icon(Icons.Default.Email, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Enviar mensaje")
+            }
+        }
     }
 }
 
