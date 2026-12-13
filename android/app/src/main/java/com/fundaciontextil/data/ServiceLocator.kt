@@ -22,6 +22,7 @@ import com.fundaciontextil.BuildConfig
 import com.fundaciontextil.data.remote.AlmacenCuentasPreferencias
 import com.fundaciontextil.data.remote.ApiService
 import com.fundaciontextil.data.remote.ChatRemoteRepository
+import com.fundaciontextil.data.remote.FichaRemoteRepository
 import com.fundaciontextil.data.remote.ProductoRemoteRepository   // NUEVO
 import com.fundaciontextil.data.remote.RetrofitInstance
 import com.fundaciontextil.data.remote.ServidorFalso
@@ -55,7 +56,7 @@ object ServiceLocator {
     }
 
     val registroEmprendedoraRepository: RegistroEmprendedoraRepository by lazy {
-        RegistroEmprendedoraRepository(sesionRepository, solicitudEmprendedoraDao)
+        RegistroEmprendedoraRepository(sesionRepository, solicitudEmprendedoraDao, FichaRemoteRepository(apiService))
     }
 
     val almacenFotos: AlmacenFotos by lazy { AlmacenFotos(contexto) }

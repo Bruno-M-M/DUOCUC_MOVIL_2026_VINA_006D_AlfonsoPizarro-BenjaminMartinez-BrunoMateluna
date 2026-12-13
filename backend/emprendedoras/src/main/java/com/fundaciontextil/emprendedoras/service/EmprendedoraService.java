@@ -15,12 +15,13 @@ public class EmprendedoraService {
 
     // Copia exactamente los valores de CATEGORIAS_SERVICIO de Territorio.kt
     private static final Set<String> CATEGORIAS_VALIDAS = Set.of(
-            "Confección con retazos",
+            "Venta de segunda mano",
+            "Arriendo de textiles",
             "Reparación y arreglos",
-            "Upcycling / suprarreciclaje",
-            "Tejido y bordado",
+            "Supra reciclaje",
+            "Confección con retazos",
             "Teñido natural",
-            "Accesorios textiles"
+            "Talleres y capacitación"
     );
 
     private final EmprendedoraRepository emprendedoraRepo;

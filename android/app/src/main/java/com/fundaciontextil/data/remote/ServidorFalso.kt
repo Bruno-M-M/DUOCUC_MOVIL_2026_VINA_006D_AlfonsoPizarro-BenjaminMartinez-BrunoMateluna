@@ -47,6 +47,11 @@ class ServidorFalso(
         return datosEmprendedoras
     }
 
+    override suspend fun enviarFicha(datos: FichaEmprendedoraDto): FichaCreadaDto = atender {
+        if (datos.emprendimiento.isBlank() || datos.categorias.size !in 1..2) fallar(400, "DATOS_INVALIDOS")
+        FichaCreadaDto(datosEmprendedoras.size + 1L)
+    }
+
     override suspend fun productosDe(emprendedoraId: Long): List<ProductoDto> = atender {
         datosProductos.filter { it.emprendedoraId == emprendedoraId }
     }
