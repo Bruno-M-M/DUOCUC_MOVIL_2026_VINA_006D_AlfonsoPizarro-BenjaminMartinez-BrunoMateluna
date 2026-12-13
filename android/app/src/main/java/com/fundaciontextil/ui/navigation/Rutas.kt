@@ -1,5 +1,7 @@
 package com.fundaciontextil.ui.navigation
 
+import android.net.Uri
+
 // Un solo lugar con todos los nombres de ruta, para no escribir textos sueltos por el código.
 object Rutas {
     // Antes de entrar a la app (sin barra inferior)
@@ -21,12 +23,15 @@ object Rutas {
     // Pantallas de detalle: llevan un número (id) en la ruta
     const val EMPRENDEDORA = "emprendedora/{emprendedoraId}"
     const val PRODUCTO = "producto/{productoId}"
-    const val CHAT = "chat/{chatId}"
+    const val CHAT = "chat/{chatId}?titulo={titulo}"
+    const val CHAT_EMPRENDEDORA = "chat_emprendedora/{emprendedoraId}?mensaje={mensaje}"
     const val EDITAR_PRODUCTO = "editar_producto/{productoId}"
 
     // Para navegar a un detalle se arma la ruta con el id real
     fun emprendedora(id: Long) = "emprendedora/$id"
     fun producto(id: Int) = "producto/$id"
-    fun chat(id: Int) = "chat/$id"
+    fun chat(id: Long, titulo: String = "") = "chat/$id?titulo=${Uri.encode(titulo)}"
+    fun chatConEmprendedora(emprendedoraId: Long, mensaje: String = "") =
+        "chat_emprendedora/$emprendedoraId?mensaje=${Uri.encode(mensaje)}"
     fun editarProducto(id: Long) = "editar_producto/$id"
 }
