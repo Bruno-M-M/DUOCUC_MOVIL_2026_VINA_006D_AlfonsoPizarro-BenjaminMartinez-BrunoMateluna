@@ -208,6 +208,50 @@ En `POST /productos` el servidor busca la emprendedora del usuario **del token**
 }
 ```
 
+## Chat (12.8)
+
+Lo atiende el microservicio de **usuarios** (puerto 8081). Todas las rutas piden token. Nunca se muestra el teléfono ni el correo de la otra persona.
+
+| Método | Ruta | Descripción | Token | Respuesta exitosa |
+|---|---|---|---|---|
+| `POST` | `/conversaciones` | Abre la conversación con una emprendedora (`{"emprendedoraId": 1}`) | 🔒 | `201` si es nueva, `200` si ya existía, con la `Conversacion` |
+| `GET` | `/conversaciones` | Bandeja: mis conversaciones como cliente y como dueña de una ficha | 🔒 | `200` con lista de `Conversacion`, la más reciente primero |
+| `GET` | `/conversaciones/{id}/mensajes?despuesDe=0` | Mensajes con `id` mayor que `despuesDe` (por defecto, todos) | 🔒 solo los 2 participantes | `200` con lista de `Mensaje`, del más antiguo al más nuevo |
+| `POST` | `/conversaciones/{id}/mensajes` | Envía un mensaje (`{"texto": "..."}`) | 🔒 solo los 2 participantes | `201` con el `Mensaje` |
+| `POST` | `/conversaciones/{id}/leida` | Marca como leídos los mensajes de la otra persona | 🔒 solo los 2 participantes | `204` sin cuerpo |
+
+**Conversacion**
+
+```json
+{
+  "id": 50,
+  "emprendedoraId": 1,
+  "contraparte": "Telar Verde",
+  "soyEmprendedora": false,
+  "ultimoMensaje": "¿Hacen arreglos de chaquetas?",
+  "actualizadaEn": "2026-12-10T15:30:00Z",
+  "noLeidos": 2
+}
+```
+
+- `contraparte` es el nombre del emprendimiento si soy el cliente, o el nombre del cliente si soy la emprendedora.
+- `ultimoMensaje` es `null` mientras la conversación no tenga mensajes.
+
+**Mensaje**
+
+```json
+{ "id": 8, "texto": "¡Hola! Sí, hacemos arreglos.", "propio": false, "leido": true, "creadoEn": "2026-12-10T15:31:00Z" }
+```
+
+Reglas:
+
+- Solo se puede abrir una conversación con una ficha cuya cuenta esté `VALIDADA`; si no existe o no está validada, `404 NO_ENCONTRADO`.
+- Una emprendedora no puede abrir una conversación con su propia ficha: `400 DATOS_INVALIDOS`.
+- Hay una sola conversación por cliente y emprendedora; abrirla de nuevo devuelve la misma.
+- El texto se guarda sin espacios al inicio ni al final y debe tener entre 1 y 1000 caracteres; si no, `400 DATOS_INVALIDOS`.
+- Quien no participa en la conversación recibe `403 PROHIBIDO`.
+- La app pide `?despuesDe=<último id que tiene>` cada 5 segundos mientras la conversación está abierta.
+
 ## Fotos (para el EFT)
 
 Estas rutas quedan definidas, pero **no se implementan en la Entrega 3**. Hasta entonces `fotoArchivo` viaja como `null` y las fotos solo se ven en el teléfono que las sacó (se guardan con `AlmacenFotos`).
