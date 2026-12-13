@@ -91,8 +91,27 @@ fun AppNav() {
             irAExplorar()
         } else {
             navController.popBackStack(Rutas.REGISTRO, inclusive = true)
+            navController.popBackStack(Rutas.REGISTRO_EMPRENDEDORA, inclusive = true)
             navController.popBackStack(Rutas.LOGIN, inclusive = true)
         }
+    }
+
+    fun cerrarSesion() {
+        ServiceLocator.sesionRepository.cerrarSesion()
+        haySesion = false
+        navController.navigate(Rutas.ACCESO) {
+            popUpTo(navController.graph.id) { inclusive = true }
+        }
+    }
+
+    @Composable
+    fun PedirSesion() {
+        LoginScreen(
+            alIniciarSesion = { haySesion = true },
+            alIrARegistro = { navController.navigate(Rutas.REGISTRO) },
+            alOlvidarClave = { navController.navigate(Rutas.RECUPERAR_CLAVE) },
+            alRegistrarEmprendedora = { navController.navigate(Rutas.REGISTRO_EMPRENDEDORA) },
+        )
     }
 
     Scaffold(
@@ -221,11 +240,7 @@ fun AppNav() {
                         navController.navigate(Rutas.chat(conversacion.id, conversacion.contraparte))
                     })
                 } else {
-                    PedirSesion(
-                        "Inicia sesión para ver tus mensajes",
-                        irALogin = { navController.navigate(Rutas.LOGIN) },
-                        irARegistro = { navController.navigate(Rutas.REGISTRO) },
-                    )
+                    PedirSesion()
                 }
             }
             composable(
@@ -263,18 +278,10 @@ fun AppNav() {
                 if (haySesion) {
                     PerfilScreen(
                         alAgregarProducto = { navController.navigate(Rutas.NUEVO_PRODUCTO) },
-                        alCerrarSesion = {
-                            // Se borra la sesión guardada; si no, el splash volvería a entrar solo.
-                            ServiceLocator.sesionRepository.cerrarSesion()
-                            haySesion = false
-                        },
+                        alCerrarSesion = { cerrarSesion() },
                     )
                 } else {
-                    PedirSesion(
-                        "Inicia sesión o crea tu cuenta",
-                        irALogin = { navController.navigate(Rutas.LOGIN) },
-                        irARegistro = { navController.navigate(Rutas.REGISTRO) },
-                    )
+                    PedirSesion()
                 }
             }
             // NUEVO: formulario para publicar un producto (cámara + galería)
@@ -298,12 +305,4 @@ fun AppNav() {
             }
         }
     }
-}
-
-@Composable
-private fun PedirSesion(mensaje: String, irALogin: () -> Unit, irARegistro: () -> Unit) {
-    PantallaDemo(
-        mensaje,
-        listOf(Accion("Iniciar sesión", irALogin), Accion("Crear cuenta", irARegistro)),
-    )
 }
