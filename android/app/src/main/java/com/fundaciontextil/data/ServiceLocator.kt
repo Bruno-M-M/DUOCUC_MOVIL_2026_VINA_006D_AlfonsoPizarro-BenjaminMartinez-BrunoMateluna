@@ -21,6 +21,7 @@ import com.fundaciontextil.data.repository.ProductoPublicacionRepository
 import com.fundaciontextil.BuildConfig
 import com.fundaciontextil.data.remote.AlmacenCuentasPreferencias
 import com.fundaciontextil.data.remote.ApiService
+import com.fundaciontextil.data.remote.ChatRemoteRepository
 import com.fundaciontextil.data.remote.ProductoRemoteRepository   // NUEVO
 import com.fundaciontextil.data.remote.RetrofitInstance
 import com.fundaciontextil.data.remote.ServidorFalso
@@ -84,6 +85,8 @@ object ServiceLocator {
     }
 
     val productoRemoteRepository: ProductoRemoteRepository by lazy { ProductoRemoteRepository(apiService) }
+
+    val chatRepository: ChatRemoteRepository by lazy { ChatRemoteRepository(apiService) }
 
     val usuarioRemoteRepository: UsuarioRemoteRepository by lazy { UsuarioRemoteRepository(apiService, almacenSesion) }
 

@@ -142,6 +142,19 @@ class ServidorFalso(
         delay(demora)
     }
 
+    // El chat solo existe en el servidor real.
+    override suspend fun abrirConversacion(datos: AbrirConversacionDto): ConversacionDto = atender { sinChat() }
+
+    override suspend fun conversaciones(): List<ConversacionDto> = atender { sinChat() }
+
+    override suspend fun mensajes(conversacionId: Long, despuesDe: Long): List<MensajeDto> = atender { sinChat() }
+
+    override suspend fun enviarMensaje(conversacionId: Long, datos: MensajePeticionDto): MensajeDto = atender { sinChat() }
+
+    override suspend fun marcarLeida(conversacionId: Long) = atender { sinChat() }
+
+    private fun sinChat(): Nothing = fallar(503, "NO_DISPONIBLE")
+
     private suspend fun <T> atender(respuesta: () -> T): T {
         delay(demora)
         return turno.withLock { withContext(dispatcherCalculo) { respuesta() } }
