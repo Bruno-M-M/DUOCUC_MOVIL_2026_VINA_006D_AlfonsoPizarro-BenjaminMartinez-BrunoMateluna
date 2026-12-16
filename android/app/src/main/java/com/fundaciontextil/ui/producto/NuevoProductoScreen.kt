@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fundaciontextil.data.model.TipoProducto
 import com.fundaciontextil.data.model.ValidacionesProducto
+import com.fundaciontextil.data.remote.MensajesProducto
 import com.fundaciontextil.ui.components.Campo
 import com.fundaciontextil.ui.components.SelectorDeLista
 import com.fundaciontextil.ui.components.TipoCampo
@@ -55,7 +56,11 @@ fun NuevoProductoScreen(
         when {
             estado.cargando -> Unit
             !estado.puedePublicar -> {
-                Text(if (estado.cuentaPendiente) MensajesProducto.CUENTA_PENDIENTE else "No tienes permiso para esta acción.")                OutlinedButton(onClick = alVolver) { Text("Volver") }
+                Text(
+                    if (estado.cuentaPendiente) MensajesProducto.CUENTA_PENDIENTE
+                    else "No tienes permiso para esta acción.",
+                )
+                OutlinedButton(onClick = alVolver) { Text("Volver") }
             }
             else -> {
                 if (estado.esAdmin && !estado.esEdicion) {
