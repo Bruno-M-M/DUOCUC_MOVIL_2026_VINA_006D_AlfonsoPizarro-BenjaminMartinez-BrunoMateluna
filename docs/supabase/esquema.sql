@@ -30,6 +30,7 @@ create table productos (
   descripcion       text,
   precio            integer not null check (precio > 0),
   foto_archivo      text,
+  categorias        text[],
   creado_en         timestamptz not null default now()
 );
 create table conversaciones (
