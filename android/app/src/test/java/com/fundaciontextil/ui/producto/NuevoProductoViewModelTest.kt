@@ -7,6 +7,7 @@ import com.fundaciontextil.data.foto.AlmacenFotos
 import com.fundaciontextil.data.model.Emprendedora
 import com.fundaciontextil.data.model.EstadoCuenta
 import com.fundaciontextil.data.model.Rol
+import com.fundaciontextil.data.model.TipoProducto
 import com.fundaciontextil.data.model.Usuario
 import com.fundaciontextil.data.remote.MensajesProducto
 import com.fundaciontextil.data.repository.NuevoProducto
@@ -53,6 +54,7 @@ class NuevoProductoViewModelTest {
     }
 
     private fun NuevoProductoViewModel.llenarFormulario() {
+        alElegirTipo(TipoProducto.ROPA)
         alCambiarNombre("Chal grande")
         alCambiarDescripcion("Lana merino")
         alCambiarPrecio("25000")
@@ -120,6 +122,22 @@ class NuevoProductoViewModelTest {
         }
     }
 
+    @Test
+    fun `una cuenta PENDIENTE ve el motivo en pantalla y no puede publicar`() = runTest {
+        coEvery { repositorio.usuarioConPermiso() } returns marcela.copy(estado = EstadoCuenta.PENDIENTE)
+        val vm = viewModel()
+
+        vm.estado.test {
+            awaitItem()
+            vm.cargar()
+
+            val listo = esperar { !it.cargando }
+            assertFalse(listo.puedePublicar)
+            assertTrue(listo.cuentaPendiente)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // ---- formulario ----
 
     @Test
@@ -163,7 +181,9 @@ class NuevoProductoViewModelTest {
             assertNull(final.mensaje)
             cancelAndIgnoreRemainingEvents()
         }
-        coVerify(exactly = 1) { repositorio.publicar(NuevoProducto("Chal grande", "Lana merino", "25000", null), null) }
+        coVerify(exactly = 1) {
+            repositorio.publicar(NuevoProducto("Chal grande", "Lana merino", "25000", TipoProducto.ROPA, null), null)
+        }
     }
 
     @Test
@@ -178,7 +198,7 @@ class NuevoProductoViewModelTest {
             vm.publicar()
 
             val estado = awaitItem()
-            assertTrue(estado.intentoEnvio)
+            assertEquals(CampoProducto.entries.toSet(), estado.tocados)
             assertFalse(estado.guardando)
             assertFalse(estado.publicado)
             cancelAndIgnoreRemainingEvents()
@@ -200,7 +220,9 @@ class NuevoProductoViewModelTest {
 
         vm.alElegirEmprendedora(2)
         vm.publicar()
-        coVerify(exactly = 1) { repositorio.publicar(NuevoProducto("Chal grande", "Lana merino", "25000", 2), null) }
+        coVerify(exactly = 1) {
+            repositorio.publicar(NuevoProducto("Chal grande", "Lana merino", "25000", TipoProducto.ROPA, 2L), null)
+        }
         assertTrue(vm.estado.value.publicado)
     }
 
@@ -277,6 +299,20 @@ class NuevoProductoViewModelTest {
             assertFalse(conError.guardando)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `si el repositorio responde CuentaPendiente muestra el mensaje de cuenta pendiente`() = runTest {
+        coEvery { repositorio.usuarioConPermiso() } returns marcela
+        coEvery { repositorio.publicar(any(), any()) } returns ResultadoPublicacion.CuentaPendiente
+        val vm = viewModel()
+        vm.cargar()
+        vm.llenarFormulario()
+
+        vm.publicar()
+
+        assertEquals(MensajesProducto.CUENTA_PENDIENTE, vm.estado.value.mensaje)
+        assertFalse(vm.estado.value.publicado)
     }
 
     @Test

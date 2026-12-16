@@ -6,6 +6,7 @@ import com.fundaciontextil.data.local.ProductoEntity
 import com.fundaciontextil.data.local.PublicacionDao
 import com.fundaciontextil.data.local.SolicitudEmprendedoraDao
 import com.fundaciontextil.data.model.Emprendedora
+import com.fundaciontextil.data.model.EstadoCuenta
 import com.fundaciontextil.data.model.Rol
 import com.fundaciontextil.data.model.TipoProducto
 import com.fundaciontextil.data.model.Usuario
@@ -29,9 +30,9 @@ sealed interface ResultadoPublicacion {
     data object Publicado : ResultadoPublicacion
     data object SinSesion : ResultadoPublicacion
     data object NoPermitido : ResultadoPublicacion
+    data object CuentaPendiente : ResultadoPublicacion
     data object Invalido : ResultadoPublicacion
     data object SinEmprendedora : ResultadoPublicacion
-    // El servidor no guardó el producto (sin conexión o error del servidor): el mensaje ya viene listo para mostrar.
     data class Fallo(val mensaje: String) : ResultadoPublicacion
 }
 
@@ -42,6 +43,7 @@ class ProductoPublicacionRepository(
     private val sesion: SesionRepository,
     private val remoto: ProductoRemoteRepository,
 ) {
+    // Solo filtra por rol. El estado (PENDIENTE) lo revisa el ViewModel para poder explicar el motivo.
     suspend fun usuarioConPermiso(): Usuario? =
         sesion.usuarioActual()?.takeIf { it.rol.puedePublicarProductos() }
 
@@ -54,8 +56,7 @@ class ProductoPublicacionRepository(
     private suspend fun puedeGestionar(usuario: Usuario, emprendedoraId: Long): Boolean =
         when (usuario.rol) {
             Rol.ADMINISTRADORA -> true
-            Rol.EMPRENDEDORA ->
-                (dao.emprendedoraDeUsuario(usuario.id) ?: dao.emprendedoraLibrePorNombre(usuario.nombre))?.id == emprendedoraId
+            Rol.EMPRENDEDORA -> dao.emprendedoraDeUsuario(usuario.id)?.id == emprendedoraId
             else -> false
         }
 
@@ -65,6 +66,8 @@ class ProductoPublicacionRepository(
     suspend fun publicar(datos: NuevoProducto, pendiente: File?): ResultadoPublicacion {
         val usuario = sesion.usuarioActual() ?: return ResultadoPublicacion.SinSesion
         if (!usuario.rol.puedePublicarProductos()) return ResultadoPublicacion.NoPermitido
+        // Una cuenta PENDIENTE no publica. Va antes de validar y de crear la ficha, para no dejar nada guardado.
+        if (usuario.estado == EstadoCuenta.PENDIENTE) return ResultadoPublicacion.CuentaPendiente
 
         if (ValidacionesProducto.tipo(datos.tipo) != null ||
             ValidacionesProducto.nombre(datos.nombre) != null ||
@@ -154,10 +157,6 @@ class ProductoPublicacionRepository(
 
     private suspend fun emprendedoraPropia(usuario: Usuario): Long {
         dao.emprendedoraDeUsuario(usuario.id)?.let { return it.id }
-        dao.emprendedoraLibrePorNombre(usuario.nombre)?.let {
-            dao.vincular(it.id, usuario.id)
-            return it.id
-        }
         val solicitud = solicitudes.buscarPorUsuario(usuario.id)
         return dao.insertarEmprendedora(
             EmprendedoraEntity(

@@ -60,6 +60,7 @@ object MensajesProducto {
     const val NO_EXISTE = "Ese producto ya no existe."
     const val EMPRENDEDORA_NO_REGISTRADA = "Tu emprendimiento aún no está registrado en el servidor, así que no se pudo publicar."   // NUEVO
     const val SERVIDOR = "El servidor tuvo un problema. Inténtalo de nuevo más tarde."
+    const val CUENTA_PENDIENTE = "Tu cuenta aún está pendiente de validación. Podrás publicar cuando sea aprobada."
 }
 
 fun ResultadoRemoto<*>.mensajeDeError(): String? = when (this) {

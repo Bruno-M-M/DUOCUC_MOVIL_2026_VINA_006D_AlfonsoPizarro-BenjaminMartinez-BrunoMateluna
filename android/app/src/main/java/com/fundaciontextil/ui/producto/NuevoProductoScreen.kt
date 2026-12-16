@@ -55,8 +55,7 @@ fun NuevoProductoScreen(
         when {
             estado.cargando -> Unit
             !estado.puedePublicar -> {
-                Text("No tienes permiso para esta acción.")
-                OutlinedButton(onClick = alVolver) { Text("Volver") }
+                Text(if (estado.cuentaPendiente) MensajesProducto.CUENTA_PENDIENTE else "No tienes permiso para esta acción.")                OutlinedButton(onClick = alVolver) { Text("Volver") }
             }
             else -> {
                 if (estado.esAdmin && !estado.esEdicion) {

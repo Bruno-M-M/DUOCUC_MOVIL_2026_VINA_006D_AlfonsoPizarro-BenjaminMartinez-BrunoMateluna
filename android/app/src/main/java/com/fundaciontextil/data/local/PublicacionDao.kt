@@ -15,13 +15,6 @@ interface PublicacionDao {
 
     @Query("SELECT * FROM emprendedoras WHERE usuarioId = :usuarioId LIMIT 1")
     suspend fun emprendedoraDeUsuario(usuarioId: Long): EmprendedoraEntity?
-
-    @Query("SELECT * FROM emprendedoras WHERE usuarioId IS NULL AND nombre = :nombre LIMIT 1")
-    suspend fun emprendedoraLibrePorNombre(nombre: String): EmprendedoraEntity?
-
-    @Query("UPDATE emprendedoras SET usuarioId = :usuarioId WHERE id = :id")
-    suspend fun vincular(id: Long, usuarioId: Long)
-
     @Insert
     suspend fun insertarEmprendedora(e: EmprendedoraEntity): Long
 

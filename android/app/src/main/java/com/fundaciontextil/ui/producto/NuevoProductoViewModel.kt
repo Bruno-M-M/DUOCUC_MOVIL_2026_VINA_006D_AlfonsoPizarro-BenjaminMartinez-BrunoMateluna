@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.fundaciontextil.data.model.EstadoCuenta
+import com.fundaciontextil.data.remote.MensajesProducto
 
 class NuevoProductoViewModel(
     private val repositorio: ProductoPublicacionRepository,
@@ -38,6 +40,11 @@ class NuevoProductoViewModel(
                 _estado.update { it.copy(cargando = false, puedePublicar = false) }
                 return@launch
             }
+            if (usuario.estado == EstadoCuenta.PENDIENTE) {
+                _estado.update { it.copy(cargando = false, puedePublicar = false, cuentaPendiente = true) }
+                return@launch
+            }
+
             val esAdmin = usuario.rol == Rol.ADMINISTRADORA
             val lista = if (esAdmin && productoId == null) repositorio.emprendedoras() else emptyList()
 
@@ -121,9 +128,10 @@ class NuevoProductoViewModel(
                     _estado.update { it.copy(guardando = false, mensaje = "No se pudo $accion. Intenta de nuevo") }
                 }
 
-                //  y la foto para que solo tenga que reintentar.
                 is ResultadoPublicacion.Fallo ->
                     _estado.update { it.copy(guardando = false, mensaje = resultado.mensaje) }
+                ResultadoPublicacion.CuentaPendiente ->
+                    _estado.update { it.copy(guardando = false, mensaje = MensajesProducto.CUENTA_PENDIENTE) }
                 else -> _estado.update {
                     it.copy(guardando = false, mensaje = "Tu cuenta no puede $accion este producto")
                 }

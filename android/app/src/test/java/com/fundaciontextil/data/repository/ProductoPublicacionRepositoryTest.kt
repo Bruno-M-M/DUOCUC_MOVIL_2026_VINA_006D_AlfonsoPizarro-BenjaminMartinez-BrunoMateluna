@@ -7,10 +7,12 @@ import com.fundaciontextil.data.local.SolicitudEmprendedoraDao
 import com.fundaciontextil.data.model.EstadoCuenta
 import com.fundaciontextil.data.model.Producto
 import com.fundaciontextil.data.model.Rol
+import com.fundaciontextil.data.model.TipoProducto
 import com.fundaciontextil.data.model.Usuario
 import com.fundaciontextil.data.remote.MensajesProducto
 import com.fundaciontextil.data.remote.ProductoRemoteRepository
 import com.fundaciontextil.data.remote.ResultadoRemoto
+import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -22,7 +24,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import io.mockk.MockKMatcherScope
 
 // Tarjeta 6.4: repositorio de productos con MockK (mismo patrón de la 5.3), incluido el caso de error.
 class ProductoPublicacionRepositoryTest {
@@ -41,20 +42,20 @@ class ProductoPublicacionRepositoryTest {
     private val fichaMarcela = EmprendedoraEntity(1, "Marcela Soto", "Telar Verde", "Maipú", usuarioId = 2)
     private val fichaAna = EmprendedoraEntity(2, "Ana Rojas", "Retazos Ana", "Ñuñoa")
 
-    private val datos = NuevoProducto("  Chal grande ", " Lana merino ", "25000", null)
+    private val datos = NuevoProducto("  Chal grande ", " Lana merino ", "25000", TipoProducto.ROPA, null)
     private val pendiente = File("pend_1.jpg")
     private val creado = Producto(7, 1, "Chal grande", "Lana merino", 25000, "foto_1.jpg")
 
-    // Deja a Marcela con sesión, con su ficha de emprendedora y con la foto ya copiada.
+    // Deja a Marcela con sesión, con su ficha de emprendedora y con la foto ya confirmada.
     private fun marcelaListaParaPublicar() {
         coEvery { sesion.usuarioActual() } returns marcela
         coEvery { dao.emprendedoraDeUsuario(2) } returns fichaMarcela
-        coEvery { almacen.copiarAFotos(any()) } returns "foto_1.jpg"
+        coEvery { almacen.confirmar(any()) } returns "foto_1.jpg"
         coEvery { almacen.borrar(any()) } returns Unit
-        coEvery { almacen.borrarTemporal(any()) } returns Unit
     }
 
     private suspend fun MockKMatcherScope.unCrear() = remoto.crear(any(), any(), any(), any(), any())
+
     // ---- quién puede publicar ----
 
     @Test
@@ -88,13 +89,13 @@ class ProductoPublicacionRepositoryTest {
     }
 
     @Test
-    fun `datos invalidos dan Invalido y no copian la foto ni llaman al servidor`() = runTest {
+    fun `datos invalidos dan Invalido y no confirman la foto ni llaman al servidor`() = runTest {
         coEvery { sesion.usuarioActual() } returns marcela
 
         val resultado = repositorio.publicar(datos.copy(nombre = "ab"), pendiente)
 
         assertEquals(ResultadoPublicacion.Invalido, resultado)
-        coVerify(exactly = 0) { almacen.copiarAFotos(any()) }
+        coVerify(exactly = 0) { almacen.confirmar(any()) }
         coVerify(exactly = 0) { unCrear() }
     }
 
@@ -118,7 +119,6 @@ class ProductoPublicacionRepositoryTest {
 
         assertEquals(ResultadoPublicacion.Publicado, resultado)
         coVerify(exactly = 1) { remoto.crear(1, "Chal grande", "Lana merino", 25000, "foto_1.jpg") }
-        coVerify(exactly = 1) { almacen.borrarTemporal(pendiente) }
         coVerify(exactly = 0) { almacen.borrar(any()) }
     }
 
@@ -129,7 +129,7 @@ class ProductoPublicacionRepositoryTest {
 
         assertEquals(ResultadoPublicacion.Publicado, repositorio.publicar(datos, null))
 
-        coVerify(exactly = 0) { almacen.copiarAFotos(any()) }
+        coVerify(exactly = 0) { almacen.confirmar(any()) }
         coVerify(exactly = 1) { remoto.crear(1, "Chal grande", "Lana merino", 25000, null) }
     }
 
@@ -149,7 +149,6 @@ class ProductoPublicacionRepositoryTest {
     fun `la emprendedora sin ficha propia se crea una con los datos de su cuenta`() = runTest {
         coEvery { sesion.usuarioActual() } returns marcela
         coEvery { dao.emprendedoraDeUsuario(2) } returns null
-        coEvery { dao.emprendedoraLibrePorNombre("Marcela Soto") } returns null
         coEvery { solicitudes.buscarPorUsuario(2) } returns null
         coEvery { dao.insertarEmprendedora(any()) } returns 9L
         coEvery { remoto.crear(9, "Chal grande", "Lana merino", 25000, null) } returns ResultadoRemoto.Exito(creado.copy(emprendedoraId = 9))
@@ -159,10 +158,49 @@ class ProductoPublicacionRepositoryTest {
         coVerify(exactly = 1) { dao.insertarEmprendedora(match { it.nombre == "Marcela Soto" && it.usuarioId == 2L }) }
     }
 
+    // ---- tarjeta: nombre repetido y cuenta PENDIENTE ----
+
+    @Test
+    fun `una emprendedora nueva con el mismo nombre no se queda con el catalogo de otra`() = runTest {
+        val anaNueva = Usuario(5, "Ana Rojas", "ana.nueva@demo.cl", Rol.EMPRENDEDORA, EstadoCuenta.VALIDADA)
+        coEvery { sesion.usuarioActual() } returns anaNueva
+        coEvery { dao.emprendedoraDeUsuario(5) } returns null
+        coEvery { solicitudes.buscarPorUsuario(5) } returns null
+        coEvery { dao.insertarEmprendedora(any()) } returns 10L
+        coEvery { remoto.crear(10, "Chal grande", "Lana merino", 25000, null) } returns
+                ResultadoRemoto.Exito(creado.copy(emprendedoraId = 10))
+
+        assertEquals(ResultadoPublicacion.Publicado, repositorio.publicar(datos, null))
+
+        // Se crea una ficha propia ligada a su id y nunca se publica en la ficha 2 (la de la otra Ana).
+        coVerify(exactly = 1) { dao.insertarEmprendedora(match { it.usuarioId == 5L }) }
+        coVerify(exactly = 0) { remoto.crear(fichaAna.id, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `una emprendedora sin ficha propia no gestiona el catalogo de otra con su mismo nombre`() = runTest {
+        val anaNueva = Usuario(5, "Ana Rojas", "ana.nueva@demo.cl", Rol.EMPRENDEDORA, EstadoCuenta.VALIDADA)
+        coEvery { sesion.usuarioActual() } returns anaNueva
+        coEvery { dao.emprendedoraDeUsuario(5) } returns null
+
+        assertFalse(repositorio.puedeGestionar(fichaAna.id))
+    }
+
+    @Test
+    fun `una cuenta PENDIENTE no puede publicar y no toca ficha, foto ni servidor`() = runTest {
+        coEvery { sesion.usuarioActual() } returns marcela.copy(estado = EstadoCuenta.PENDIENTE)
+
+        assertEquals(ResultadoPublicacion.CuentaPendiente, repositorio.publicar(datos, pendiente))
+
+        coVerify(exactly = 0) { unCrear() }
+        coVerify(exactly = 0) { dao.insertarEmprendedora(any()) }
+        coVerify(exactly = 0) { almacen.confirmar(any()) }
+    }
+
     // ---- caso de error: el servidor no guarda el producto ----
 
     @Test
-    fun `sin conexion da Fallo con el mensaje claro, borra la foto copiada y conserva la pendiente`() = runTest {
+    fun `sin conexion da Fallo con el mensaje claro y borra la foto confirmada`() = runTest {
         marcelaListaParaPublicar()
         coEvery { unCrear() } returns ResultadoRemoto.SinConexion
 
@@ -170,7 +208,6 @@ class ProductoPublicacionRepositoryTest {
 
         assertEquals(ResultadoPublicacion.Fallo(MensajesProducto.SIN_CONEXION), resultado)
         coVerify(exactly = 1) { almacen.borrar("foto_1.jpg") }
-        coVerify(exactly = 0) { almacen.borrarTemporal(any()) }
     }
 
     @Test
@@ -204,7 +241,6 @@ class ProductoPublicacionRepositoryTest {
 
         assertTrue(error is IOException)
         coVerify(exactly = 1) { almacen.borrar("foto_1.jpg") }
-        coVerify(exactly = 0) { almacen.borrarTemporal(any()) }
     }
 
     // ---- quién puede editar y eliminar ----

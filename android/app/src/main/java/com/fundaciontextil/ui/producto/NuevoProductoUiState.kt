@@ -9,6 +9,7 @@ enum class CampoProducto { EMPRENDEDORA, TIPO, NOMBRE, DESCRIPCION, PRECIO }
 data class NuevoProductoUiState(
     val cargando: Boolean = true,
     val puedePublicar: Boolean = false,
+    val cuentaPendiente: Boolean = false,
     val esAdmin: Boolean = false,
     val emprendedoras: List<Emprendedora> = emptyList(),
     val emprendedoraId: Long? = null,
